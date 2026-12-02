@@ -29,35 +29,60 @@ class OverviewScreen extends StatelessWidget {
             children: [
               _header(tokens),
               const SizedBox(height: 18),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _statTile(
-                      key: const Key('overview-total-tile'),
-                      valueKey: const Key('overview-total'),
-                      value: '${stats.total}',
-                      valueColor: tokens.text,
-                      label: 'people total',
-                      labelColor: tokens.muted,
-                      bg: tokens.surface,
-                      border: tokens.border,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  // Side by side, each tile only gets half the content width.
+                  // On a compact screen or with enlarged text that starves the
+                  // labels into mid-word wrapping, so stack them full width.
+                  final stackTiles =
+                      constraints.maxWidth < 300 ||
+                      MediaQuery.textScalerOf(context).scale(12.5) > 16;
+
+                  final totalTile = _statTile(
+                    key: const Key('overview-total-tile'),
+                    valueKey: const Key('overview-total'),
+                    value: '${stats.total}',
+                    valueColor: tokens.text,
+                    label: 'people total',
+                    labelColor: tokens.muted,
+                    bg: tokens.surface,
+                    border: tokens.border,
+                  );
+                  final birthdayTile = _statTile(
+                    key: const Key('overview-birthday-tile'),
+                    valueKey: const Key('overview-birthdays'),
+                    value: '${stats.birthdaysThisMonth}',
+                    valueColor: tokens.accentDeep,
+                    label: 'birthdays this month',
+                    labelColor: tokens.accentDeep,
+                    bg: tokens.accentBg,
+                    border: tokens.accentBorder,
+                  );
+
+                  if (stackTiles) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        totalTile,
+                        const SizedBox(height: 12),
+                        birthdayTile,
+                      ],
+                    );
+                  }
+
+                  // IntrinsicHeight keeps both tiles the same height when one
+                  // label wraps to more lines than the other.
+                  return IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: totalTile),
+                        const SizedBox(width: 12),
+                        Expanded(child: birthdayTile),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _statTile(
-                      key: const Key('overview-birthday-tile'),
-                      valueKey: const Key('overview-birthdays'),
-                      value: '${stats.birthdaysThisMonth}',
-                      valueColor: tokens.accentDeep,
-                      label: 'birthdays this month',
-                      labelColor: tokens.accentDeep,
-                      bg: tokens.accentBg,
-                      border: tokens.accentBorder,
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
               const SizedBox(height: 18),
               _lifeStageCard(tokens, stats.stageStats),
