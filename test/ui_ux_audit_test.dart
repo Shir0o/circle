@@ -271,6 +271,32 @@ void main() {
 
         _expectNoOverflow(tester, '${variant.name}_step3_overview');
         expect(find.text('Your circle'), findsOneWidget);
+
+        // The stat tiles must respond to the profile: stacked full width when
+        // enlarged text starves them, side by side at equal heights otherwise.
+        final totalTileRect = tester.getRect(
+          find.byKey(const Key('overview-total-tile')),
+        );
+        final birthdayTileRect = tester.getRect(
+          find.byKey(const Key('overview-birthday-tile')),
+        );
+        if (variant.name == 'small_large_font') {
+          expect(
+            birthdayTileRect.top,
+            greaterThanOrEqualTo(totalTileRect.bottom),
+            reason: '[$variant.name] stat tiles should be stacked',
+          );
+          expect(totalTileRect.width, birthdayTileRect.width);
+          expect(totalTileRect.width, greaterThan(200));
+        } else {
+          expect(
+            birthdayTileRect.left,
+            greaterThan(totalTileRect.right),
+            reason: '[$variant.name] stat tiles should sit side by side',
+          );
+          expect(totalTileRect.height, birthdayTileRect.height);
+        }
+
         await _expectAccessibilityGuidelines(tester);
         await _maybeStepGolden(
           tester,
