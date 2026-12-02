@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/Shir0o/circle/compare/v1.3.1...v1.3.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ui:** stack overview stat tiles at compact width ([#55](https://github.com/Shir0o/circle/issues/55)) ([c92732c](https://github.com/Shir0o/circle/commit/c92732c32a44fe0067d41e4cd1d5e65111b7cc73))
+
 ## [1.3.1](https://github.com/Shir0o/circle/compare/v1.3.0...v1.3.1) (2026-11-27)
 
 
