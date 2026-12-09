@@ -162,6 +162,32 @@ void _expectNoOverflow(WidgetTester tester, String variantName) {
   );
 }
 
+/// Fails when adjacent tab labels touch. At the compact 320x568 / 1.6x profile
+/// each cell is only 80px wide, so the labels must stay inset instead of
+/// scaling edge to edge into one continuous strip.
+void _expectTabLabelSeparation(WidgetTester tester, String variantName) {
+  const labels = ['Directory', 'Birthdays', 'Overview', 'Add'];
+  final rects = [
+    for (final label in labels)
+      tester.getRect(
+        find.descendant(
+          of: find.byKey(Key('tab-${label.toLowerCase()}')),
+          matching: find.text(label),
+        ),
+      ),
+  ];
+
+  for (var i = 1; i < rects.length; i++) {
+    expect(
+      rects[i].left - rects[i - 1].right,
+      greaterThanOrEqualTo(8.0),
+      reason:
+          '[$variantName] tab labels "${labels[i - 1]}" and "${labels[i]}" '
+          'collide horizontally',
+    );
+  }
+}
+
 /// Captures the whole app surface to `test/goldens/<file>` when the suite is
 /// run with `--update-goldens`; skipped otherwise.
 Future<void> _maybeGolden(
@@ -250,6 +276,10 @@ void main() {
 
       try {
         await _pumpCircle(tester, variant);
+
+        // Labels must never touch: the narrow cell at the compact profile
+        // leaves only a small margin between adjacent tabs.
+        _expectTabLabelSeparation(tester, variant.name);
 
         // Birthdays is the first non-default tab in the shell: tapping it
         // exercises the app's primary navigation path.

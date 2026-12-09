@@ -120,37 +120,44 @@ class _CircleTabBar extends StatelessWidget {
                     key: Key('tab-${label.toLowerCase()}'),
                     behavior: HitTestBehavior.opaque,
                     onTap: () => onSelect(index),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          key: Key('tab-dot-${label.toLowerCase()}'),
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: active ? tokens.accent : Colors.transparent,
-                            shape: BoxShape.circle,
+                    // Keep a gap between adjacent labels when enlarged text
+                    // scales them down against a narrow cell.
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            key: Key('tab-dot-${label.toLowerCase()}'),
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? tokens.accent
+                                  : Colors.transparent,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 5),
-                        // Keep the label on one line at large text scales and
-                        // shrink it rather than overflowing the fixed bar.
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              softWrap: false,
-                              style: GoogleFonts.nunito(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: color,
+                          const SizedBox(height: 5),
+                          // Keep the label on one line at large text scales and
+                          // shrink it rather than overflowing the fixed bar.
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: color,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
