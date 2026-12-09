@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.3](https://github.com/Shir0o/circle/compare/v1.3.2...v1.3.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ui:** add horizontal spacing between bottom tab labels ([#58](https://github.com/Shir0o/circle/issues/58)) ([679e1e8](https://github.com/Shir0o/circle/commit/679e1e8ba2298bfb8270e0b8947883faf02ff6bb))
+
 ## [1.3.2](https://github.com/Shir0o/circle/compare/v1.3.1...v1.3.2) (2026-12-02)
 
 
