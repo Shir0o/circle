@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/Shir0o/circle/compare/v1.3.3...v1.4.0) (2026-12-11)
+
+
+### Features
+
+* add backup/restore and read-only Circle MCP ([#60](https://github.com/Shir0o/circle/issues/60)) ([dfd664d](https://github.com/Shir0o/circle/commit/dfd664d39e5cf7012a551478462a8631f8b573cd))
+
 ## [1.3.3](https://github.com/Shir0o/circle/compare/v1.3.2...v1.3.3) (2026-12-09)
 
 
