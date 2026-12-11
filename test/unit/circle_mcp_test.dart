@@ -1,0 +1,67 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'package:circle/models/life_stage.dart';
+import 'package:circle/models/person.dart';
+import 'package:circle/services/circle_mcp.dart';
+
+void main() {
+  final maya = Person(id: 1, name: 'Maya Chen', stage: LifeStage.college, bMonth: 7, bDay: 4);
+
+  test('publish posts the whole snapshot to /sync with the sync token', () async {
+    late http.Request captured;
+    final publisher = CircleMcpPublisher(
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({'ok': true, 'people': 1, 'updatedAt': '2026-12-11T12:00:00.000Z'}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final result = await publisher.publish(
+      settings: const CircleMcpSettings(url: 'https://circle-mcp.example/', token: 'sync-secret'),
+      people: [maya],
+    );
+
+    expect(captured.method, 'POST');
+    expect(captured.url.toString(), 'https://circle-mcp.example/sync');
+    expect(captured.headers['authorization'], 'Bearer sync-secret');
+    expect(jsonDecode(captured.body)['people'], hasLength(1));
+    expect(result.people, 1);
+    expect(result.publishedAt, DateTime.utc(2026, 12, 11, 12));
+  });
+
+  test('a missing token is rejected before any request', () async {
+    final publisher = CircleMcpPublisher(
+      client: MockClient((_) async => fail('should not call the network')),
+    );
+
+    await expectLater(
+      publisher.publish(
+        settings: const CircleMcpSettings(url: defaultCircleMcpUrl, token: ' '),
+        people: [maya],
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('a Worker error keeps its message', () async {
+    final publisher = CircleMcpPublisher(
+      client: MockClient((_) async => http.Response(jsonEncode({'error': 'Unauthorized'}), 401)),
+    );
+
+    await expectLater(
+      publisher.publish(
+        settings: const CircleMcpSettings(url: defaultCircleMcpUrl, token: 'bad'),
+        people: [maya],
+      ),
+      throwsA(predicate((error) => error.toString().contains('Unauthorized'))),
+    );
+  });
+}

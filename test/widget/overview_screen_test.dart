@@ -201,4 +201,17 @@ void main() {
     );
     expect(kidsBar.widthFactor, 0);
   });
+
+  testWidgets('settings is reachable from the overview header', (
+    WidgetTester tester,
+  ) async {
+    await openOverview(tester, people: [], fixed: DateTime(2026, 7, 4));
+
+    await tester.tap(find.byKey(const Key('circle-settings')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Export & backup'), findsOneWidget);
+    expect(find.text('AI apps (MCP)'), findsOneWidget);
+    expect(find.text('MCP server URL'), findsOneWidget);
+  });
 }

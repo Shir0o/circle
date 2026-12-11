@@ -1,0 +1,25 @@
+{
+  "name": "circle-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare MCP server for a read-only Circle people directory",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "deploy": "wrangler deploy",
+    "dev:worker": "wrangler dev"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.2.4",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "wrangler": "^4.160.1"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
+  }
+}

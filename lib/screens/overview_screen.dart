@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/overview_stats.dart';
 import '../providers/people_provider.dart';
 import '../theme/design_tokens.dart';
+import 'settings_screen.dart';
 
 class OverviewScreen extends StatelessWidget {
   const OverviewScreen({super.key});
@@ -27,7 +28,7 @@ class OverviewScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _header(tokens),
+              _header(tokens, context),
               const SizedBox(height: 18),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -95,28 +96,43 @@ class OverviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _header(DesignTokens tokens) {
-    return Column(
+  Widget _header(DesignTokens tokens, BuildContext context) {
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Your circle',
-          style: GoogleFonts.nunito(
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.48,
-            color: tokens.text,
-            height: 1,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Your circle',
+                style: GoogleFonts.nunito(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.48,
+                  color: tokens.text,
+                  height: 1,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'A quick look at everyone',
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: tokens.muted,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'A quick look at everyone',
-          style: GoogleFonts.nunito(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: tokens.muted,
+        IconButton(
+          key: const Key('circle-settings'),
+          tooltip: 'Backup and MCP settings',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
           ),
+          icon: Icon(Icons.tune_rounded, color: tokens.muted),
         ),
       ],
     );
