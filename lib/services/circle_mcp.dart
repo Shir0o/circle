@@ -61,6 +61,14 @@ class CircleMcpPublishResult {
 class CircleMcpPublisher {
   CircleMcpPublisher({http.Client? client}) : _client = client ?? http.Client();
 
+  /// Accept the base URL and the connection URL (with `/mcp`) alike, so a
+  /// person can paste whichever the MCP client shows them.
+  static String normalizeBaseUrl(String raw) {
+    var value = raw.trim().replaceFirst(RegExp(r'/+$'), '');
+    if (value.endsWith('/mcp')) value = value.substring(0, value.length - 4);
+    return value;
+  }
+
   final http.Client _client;
 
   Future<CircleMcpPublishResult> publish({
@@ -70,7 +78,7 @@ class CircleMcpPublisher {
     if (!settings.isConfigured) {
       throw const FormatException('Add the MCP URL and sync token first.');
     }
-    final base = settings.url.trim().replaceFirst(RegExp(r'/+$'), '');
+    final base = CircleMcpPublisher.normalizeBaseUrl(settings.url);
     final uri = Uri.tryParse('$base/sync');
     if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
       throw const FormatException('The MCP URL must start with https://');
