@@ -214,7 +214,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                 child: Text(
-                  'Connect an AI app to ${_url.text.trim().replaceFirst(RegExp(r'/+$'), '')}/mcp and approve it with the MCP access password.',
+                  'Connect an AI app to ${CircleMcpPublisher.normalizeBaseUrl(_url.text)}/mcp and approve it with the MCP access password.',
                   style: GoogleFonts.nunito(fontSize: 12, height: 1.4, fontWeight: FontWeight.w600, color: tokens.muted),
                 ),
               ),

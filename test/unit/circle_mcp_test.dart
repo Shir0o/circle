@@ -25,7 +25,7 @@ void main() {
     );
 
     final result = await publisher.publish(
-      settings: const CircleMcpSettings(url: 'https://circle-mcp.example/', token: 'sync-secret'),
+      settings: const CircleMcpSettings(url: 'https://circle-mcp.example/mcp/', token: 'sync-secret'),
       people: [maya],
     );
 
