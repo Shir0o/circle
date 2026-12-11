@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/Shir0o/circle/compare/v1.4.1...v1.5.0) (2026-12-11)
+
+
+### Features
+
+* **mcp:** queue read-write changes for review ([#66](https://github.com/Shir0o/circle/issues/66)) ([4051aa3](https://github.com/Shir0o/circle/commit/4051aa308b4b5eea9c4843ee2de73287e123d1e1))
+
 ## [1.4.1](https://github.com/Shir0o/circle/compare/v1.4.0...v1.4.1) (2026-12-11)
 
 
