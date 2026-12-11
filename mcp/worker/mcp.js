@@ -4,7 +4,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { TOOLS, createHandlers } from '../src/tools.mjs';
+import { TOOLS, WRITE_TOOLS, createHandlers } from '../src/tools.mjs';
 
 const SERVER_INFO = { name: 'circle', version: '1.0.0' };
 
@@ -31,11 +31,14 @@ export async function handleMcp(request, env) {
   }
 
   const snapshot = await loadSnapshot(env);
-  const handlers = createHandlers(snapshot);
+  const writeEnabled = String(env.MCP_WRITE_ENABLED ?? '').toLowerCase() === 'true';
+  const handlers = createHandlers(snapshot, { env, writeEnabled });
 
   const server = new Server(SERVER_INFO, { capabilities: { tools: {} } });
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: writeEnabled ? [...TOOLS, ...WRITE_TOOLS] : TOOLS,
+  }));
 
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const { name, arguments: args } = req.params;
@@ -44,7 +47,7 @@ export async function handleMcp(request, env) {
       return { content: [{ type: 'text', text: `Unknown tool: ${name}` }], isError: true };
     }
     try {
-      return { content: [{ type: 'text', text: handler(args || {}) }] };
+      return { content: [{ type: 'text', text: await handler(args || {}) }] };
     } catch (err) {
       return { content: [{ type: 'text', text: `Error: ${err.message}` }], isError: true };
     }

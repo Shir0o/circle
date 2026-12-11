@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/person.dart';
 
-const String defaultCircleMcpUrl = 'https://circle-mcp.yilongwang05.workers.dev';
+const String defaultCircleMcpUrl =
+    'https://circle-mcp.yilongwang05.workers.dev';
 
 class CircleMcpSettings {
   const CircleMcpSettings({required this.url, required this.token});
@@ -31,33 +32,71 @@ class CircleMcpStore {
     );
   }
 
-  static Future<void> write({required String url, required String token}) async {
+  static Future<void> write({
+    required String url,
+    required String token,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_urlKey, url.trim());
     await prefs.setString(_tokenKey, token.trim());
   }
 
   static Future<DateTime?> lastPublished() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_lastPublishedKey);
+    final raw = (await SharedPreferences.getInstance()).getString(
+      _lastPublishedKey,
+    );
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
   static Future<void> markPublished(DateTime at) async {
-    await (await SharedPreferences.getInstance())
-        .setString(_lastPublishedKey, at.toUtc().toIso8601String());
+    await (await SharedPreferences.getInstance()).setString(
+      _lastPublishedKey,
+      at.toUtc().toIso8601String(),
+    );
+  }
+}
+
+class CircleMcpChange {
+  const CircleMcpChange({
+    required this.id,
+    required this.op,
+    this.personId,
+    this.person,
+    this.changes,
+  });
+
+  final String id;
+  final String op;
+  final int? personId;
+  final Map<String, dynamic>? person;
+  final Map<String, dynamic>? changes;
+
+  factory CircleMcpChange.fromJson(Map<String, dynamic> json) {
+    final person = json['person'];
+    final changes = json['changes'];
+    return CircleMcpChange(
+      id: json['id'] is String ? json['id'] as String : '',
+      op: json['op'] is String ? json['op'] as String : '',
+      personId: json['personId'] is int ? json['personId'] as int : null,
+      person: person is Map ? Map<String, dynamic>.from(person) : null,
+      changes: changes is Map ? Map<String, dynamic>.from(changes) : null,
+    );
   }
 }
 
 class CircleMcpPublishResult {
-  const CircleMcpPublishResult({required this.people, required this.publishedAt});
+  const CircleMcpPublishResult({
+    required this.people,
+    required this.publishedAt,
+  });
 
   final int people;
   final DateTime publishedAt;
 }
 
 /// Publishes one whole snapshot to the Worker's token-protected `/sync`
-/// endpoint. Read-only MCP clients then read that snapshot; the token never
-/// gives them a way to change Circle.
+/// endpoint and fetches/acknowledges MCP write requests. The sync token never
+/// gives an MCP client a way to change Circle; the app applies changes.
 class CircleMcpPublisher {
   CircleMcpPublisher({http.Client? client}) : _client = client ?? http.Client();
 
@@ -71,42 +110,105 @@ class CircleMcpPublisher {
 
   final http.Client _client;
 
+  Uri _endpoint(CircleMcpSettings settings, String path) {
+    if (!settings.isConfigured) {
+      throw const FormatException('Add the MCP URL and sync token first.');
+    }
+    final base = normalizeBaseUrl(settings.url);
+    final uri = Uri.tryParse('$base$path');
+    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
+      throw const FormatException('The MCP URL must start with https://');
+    }
+    return uri;
+  }
+
+  Map<String, String> _headers(CircleMcpSettings settings) => {
+    'authorization': 'Bearer ${settings.token.trim()}',
+    'content-type': 'application/json',
+  };
+
   Future<CircleMcpPublishResult> publish({
     required CircleMcpSettings settings,
     required List<Person> people,
   }) async {
-    if (!settings.isConfigured) {
-      throw const FormatException('Add the MCP URL and sync token first.');
-    }
-    final base = CircleMcpPublisher.normalizeBaseUrl(settings.url);
-    final uri = Uri.tryParse('$base/sync');
-    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
-      throw const FormatException('The MCP URL must start with https://');
-    }
+    final uri = _endpoint(settings, '/sync');
     final response = await _client.post(
       uri,
-      headers: {
-        'authorization': 'Bearer ${settings.token.trim()}',
-        'content-type': 'application/json',
-      },
+      headers: _headers(settings),
       body: jsonEncode({
         'people': [for (final person in people) person.toJson()],
       }),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      String? message;
-      try {
-        final decoded = jsonDecode(response.body);
-        if (decoded is Map && decoded['error'] is String) message = decoded['error'] as String;
-      } catch (_) {
-        // The status is enough when the Worker's body is not JSON.
-      }
-      throw Exception(message ?? 'The MCP server answered ${response.statusCode}.');
+      throw Exception(
+        _message(response) ?? 'The MCP server answered ${response.statusCode}.',
+      );
     }
     final decoded = jsonDecode(response.body);
-    final count = decoded is Map && decoded['people'] is int ? decoded['people'] as int : people.length;
-    final at = DateTime.tryParse(decoded is Map && decoded['updatedAt'] is String ? decoded['updatedAt'] as String : '') ?? DateTime.now().toUtc();
+    final count = decoded is Map && decoded['people'] is int
+        ? decoded['people'] as int
+        : people.length;
+    final at =
+        DateTime.tryParse(
+          decoded is Map && decoded['updatedAt'] is String
+              ? decoded['updatedAt'] as String
+              : '',
+        ) ??
+        DateTime.now().toUtc();
     return CircleMcpPublishResult(people: count, publishedAt: at);
+  }
+
+  Future<List<CircleMcpChange>> fetchChanges(CircleMcpSettings settings) async {
+    final response = await _client.get(
+      _endpoint(settings, '/changes'),
+      headers: _headers(settings),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        _message(response) ?? 'The MCP server answered ${response.statusCode}.',
+      );
+    }
+    final decoded = jsonDecode(response.body);
+    final raw = decoded is Map ? decoded['requests'] : null;
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map)
+          CircleMcpChange.fromJson(Map<String, dynamic>.from(item)),
+    ].where((change) => change.id.isNotEmpty && change.op.isNotEmpty).toList();
+  }
+
+  Future<int> ackChanges(
+    CircleMcpSettings settings,
+    Iterable<String> ids,
+  ) async {
+    final body = ids.where((id) => id.isNotEmpty).toList();
+    if (body.isEmpty) return 0;
+    final response = await _client.post(
+      _endpoint(settings, '/changes/ack'),
+      headers: _headers(settings),
+      body: jsonEncode({'ids': body}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        _message(response) ?? 'The MCP server answered ${response.statusCode}.',
+      );
+    }
+    final decoded = jsonDecode(response.body);
+    return decoded is Map && decoded['removed'] is int
+        ? decoded['removed'] as int
+        : 0;
+  }
+
+  String? _message(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map && decoded['error'] is String)
+        return decoded['error'] as String;
+    } catch (_) {
+      // The status is enough when the Worker's body is not JSON.
+    }
+    return null;
   }
 
   void close() => _client.close();

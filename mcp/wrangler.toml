@@ -15,6 +15,7 @@ id = "1dafaa681dca4f2c8676c5486d286bd3"
 
 [vars]
 MCP_OWNER_ID = "circle-owner"
+MCP_WRITE_ENABLED = "true"
 
 # Secrets (never in this file):
 #   npx wrangler secret put MCP_ACCESS_PASSWORD   # consent-screen password

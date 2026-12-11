@@ -52,7 +52,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  Future<void> _saveMcpSettings() => CircleMcpStore.write(url: _url.text, token: _token.text);
+  Future<void> _saveMcpSettings() =>
+      CircleMcpStore.write(url: _url.text, token: _token.text);
 
   Future<void> _backup() async {
     if (_busy) return;
@@ -63,11 +64,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final saved = await CircleBackupFiles.save(provider.people);
       if (!saved) return;
       final now = DateTime.now();
-      await (await SharedPreferences.getInstance()).setString(_lastBackupKey, now.toIso8601String());
+      await (await SharedPreferences.getInstance()).setString(
+        _lastBackupKey,
+        now.toIso8601String(),
+      );
       if (mounted) setState(() => _lastBackup = now);
-      messenger.showSnackBar(SnackBar(content: Text('Saved ${CircleBackupFiles.fileName(now)}')));
+      messenger.showSnackBar(
+        SnackBar(content: Text('Saved ${CircleBackupFiles.fileName(now)}')),
+      );
     } on Exception {
-      messenger.showSnackBar(const SnackBar(content: Text('Could not save the backup.')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not save the backup.')),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -89,18 +97,96 @@ class _SettingsScreenState extends State<SettingsScreen> {
             'This replaces the ${provider.people.length} people on this device with ${people.length} from the backup.',
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restore')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restore'),
+            ),
           ],
         ),
       );
       if (confirmed != true) return;
       await provider.replacePeople(people);
-      messenger.showSnackBar(SnackBar(content: Text('Restored ${people.length} people.')));
+      messenger.showSnackBar(
+        SnackBar(content: Text('Restored ${people.length} people.')),
+      );
     } on FormatException catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
     } on Exception {
-      messenger.showSnackBar(const SnackBar(content: Text('Could not read that backup.')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not read that backup.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pullChanges() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<PeopleProvider>();
+    try {
+      await _saveMcpSettings();
+      final settings = CircleMcpSettings(url: _url.text, token: _token.text);
+      final changes = await _publisher.fetchChanges(settings);
+      if (!mounted) return;
+      if (changes.isEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('No changes are waiting from AI apps.')),
+        );
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Apply AI changes?'),
+          content: Text(
+            '${changes.length} queued ${changes.length == 1 ? 'change' : 'changes'} will edit this device’s circle. '
+            'Your local people are kept; only the listed changes are applied.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      final result = await provider.applyMcpChanges(changes);
+      if (result.appliedIds.isNotEmpty) {
+        await _publisher.ackChanges(settings, result.appliedIds);
+      }
+      if (result.applied > 0) {
+        final published = await _publisher.publish(
+          settings: settings,
+          people: provider.people,
+        );
+        await CircleMcpStore.markPublished(published.publishedAt);
+        if (mounted) setState(() => _lastPublished = published.publishedAt);
+      }
+      final skipped = result.skipped > 0
+          ? ' ${result.skipped} left queued.'
+          : '';
+      messenger.showSnackBar(
+        SnackBar(content: Text('Applied ${result.applied} changes.$skipped')),
+      );
+    } on FormatException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } on Exception catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -114,7 +200,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await _saveMcpSettings();
       final settings = CircleMcpSettings(url: _url.text, token: _token.text);
-      final result = await _publisher.publish(settings: settings, people: provider.people);
+      final result = await _publisher.publish(
+        settings: settings,
+        people: provider.people,
+      );
       await CircleMcpStore.markPublished(result.publishedAt);
       if (!mounted) return;
       setState(() => _lastPublished = result.publishedAt);
@@ -124,7 +213,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on FormatException catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
     } on Exception catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -141,11 +234,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         elevation: 0,
         title: Text(
           'Settings',
-          style: GoogleFonts.nunito(fontSize: 20, fontWeight: FontWeight.w900, color: tokens.text),
+          style: GoogleFonts.nunito(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: tokens.text,
+          ),
         ),
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           _section(
             tokens,
@@ -154,7 +256,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _actionRow(
                 tokens,
                 title: 'Save a backup',
-                subtitle: _lastBackup == null ? 'A JSON file of everyone in your circle' : 'Last backup: ${_shortDate(_lastBackup!)}',
+                subtitle: _lastBackup == null
+                    ? 'A JSON file of everyone in your circle'
+                    : 'Last backup: ${_shortDate(_lastBackup!)}',
                 action: 'Save',
                 onTap: _busy ? null : _backup,
               ),
@@ -175,8 +279,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Text(
-                  'Publish a read-only copy of your circle so an AI app can search it. The copy is protected by the MCP access password; this app only sends a snapshot.',
-                  style: GoogleFonts.nunito(fontSize: 13, height: 1.45, fontWeight: FontWeight.w600, color: tokens.muted),
+                  'Publish a copy of your circle so an AI app can search it. AI apps can queue changes, but nothing is applied until you tap Apply AI changes here. The server is protected by the MCP access password.',
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.muted,
+                  ),
                 ),
               ),
               Padding(
@@ -200,14 +309,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   autocorrect: false,
                   decoration: const InputDecoration(
                     labelText: 'Sync token',
-                    helperText: 'The token saved as CIRCLE_SYNC_TOKEN, not the MCP password.',
+                    helperText:
+                        'The token saved as CIRCLE_SYNC_TOKEN, not the MCP password.',
                   ),
                 ),
               ),
               _actionRow(
                 tokens,
+                title: 'Apply AI changes',
+                subtitle: 'Review and apply changes queued by an MCP app',
+                action: 'Check',
+                onTap: _busy ? null : _pullChanges,
+              ),
+              _actionRow(
+                tokens,
                 title: 'Publish now',
-                subtitle: _lastPublished == null ? 'No snapshot published yet' : 'Last published ${_shortDate(_lastPublished!)}',
+                subtitle: _lastPublished == null
+                    ? 'No snapshot published yet'
+                    : 'Last published ${_shortDate(_lastPublished!)}',
                 action: 'Publish',
                 onTap: _busy ? null : _publish,
               ),
@@ -215,7 +334,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                 child: Text(
                   'Connect an AI app to ${CircleMcpPublisher.normalizeBaseUrl(_url.text)}/mcp and approve it with the MCP access password.',
-                  style: GoogleFonts.nunito(fontSize: 12, height: 1.4, fontWeight: FontWeight.w600, color: tokens.muted),
+                  style: GoogleFonts.nunito(
+                    fontSize: 12,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.muted,
+                  ),
                 ),
               ),
             ],
@@ -225,7 +349,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _section(DesignTokens tokens, {required String title, required List<Widget> children}) {
+  Widget _section(
+    DesignTokens tokens, {
+    required String title,
+    required List<Widget> children,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -233,7 +361,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
             title,
-            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 0.6, color: tokens.muted),
+            style: GoogleFonts.nunito(
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.6,
+              color: tokens.muted,
+            ),
           ),
         ),
         Container(
@@ -263,9 +396,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w800, color: tokens.text)),
+                Text(
+                  title,
+                  style: GoogleFonts.nunito(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: tokens.text,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(subtitle, style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w600, color: tokens.muted)),
+                Text(
+                  subtitle,
+                  style: GoogleFonts.nunito(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.muted,
+                  ),
+                ),
               ],
             ),
           ),
@@ -274,7 +421,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: onTap,
             style: TextButton.styleFrom(
               foregroundColor: tokens.accentDeep,
-              textStyle: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w900),
+              textStyle: GoogleFonts.nunito(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w900,
+              ),
             ),
             child: Text(action),
           ),
@@ -283,5 +433,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  String _shortDate(DateTime date) => '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  String _shortDate(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }

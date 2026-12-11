@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/clock.dart';
 import '../models/life_stage.dart';
 import '../models/overview_stats.dart';
 import '../models/person.dart';
+import '../services/circle_mcp.dart';
 
 class PeopleProvider extends ChangeNotifier {
   static const String _storageKey = 'circle_people_v1';
@@ -115,6 +117,79 @@ class PeopleProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Apply queued MCP changes. MCP never edits Circle directly; the app does,
+  /// so a person can review the result. Invalid requests are skipped and stay
+  /// queued rather than being silently dropped.
+  Future<McpApplyResult> applyMcpChanges(List<CircleMcpChange> changes) async {
+    final next = List<Person>.from(_people);
+    final applied = <String>[];
+    final skipped = <String>[];
+    var nextId = next.fold<int>(0, (maxId, person) => max(maxId, person.id));
+
+    for (final change in changes) {
+      try {
+        switch (change.op) {
+          case 'add':
+            final raw = Map<String, dynamic>.from(change.person ?? const {});
+            final name = (raw['name'] as String?)?.trim() ?? '';
+            if (name.isEmpty) {
+              skipped.add(change.id);
+              continue;
+            }
+            raw['id'] = ++nextId;
+            raw['name'] = name;
+            next.add(Person.fromJson(raw));
+            applied.add(change.id);
+          case 'update':
+            final index = next.indexWhere(
+              (person) => person.id == change.personId,
+            );
+            if (index < 0 || change.changes == null) {
+              skipped.add(change.id);
+              continue;
+            }
+            final merged = Map<String, dynamic>.from(next[index].toJson());
+            merged.addAll(change.changes!);
+            merged['id'] = next[index].id;
+            final name = (merged['name'] as String?)?.trim() ?? '';
+            if (name.isEmpty) {
+              skipped.add(change.id);
+              continue;
+            }
+            merged['name'] = name;
+            next[index] = Person.fromJson(merged);
+            applied.add(change.id);
+          case 'delete':
+            final before = next.length;
+            next.removeWhere((person) => person.id == change.personId);
+            if (next.length == before) {
+              skipped.add(change.id);
+            } else {
+              applied.add(change.id);
+            }
+          default:
+            skipped.add(change.id);
+        }
+      } on Object {
+        skipped.add(change.id);
+      }
+    }
+
+    if (applied.isNotEmpty) {
+      _people = next;
+      if (_selectedPerson != null) {
+        final selectedId = _selectedPerson!.id;
+        final updated = _people
+            .where((person) => person.id == selectedId)
+            .firstOrNull;
+        _selectedPerson = updated;
+      }
+      await _persist();
+      notifyListeners();
+    }
+    return McpApplyResult(appliedIds: applied, skippedIds: skipped);
+  }
+
   /// Replace the whole circle from a backup. The backup is decoded and
   /// validated before this is called; the current key is overwritten only after
   /// the new list is ready.
@@ -211,4 +286,14 @@ class PeopleProvider extends ChangeNotifier {
 
   OverviewStats get overviewStats =>
       OverviewStats.fromPeople(_people, _clock.today);
+}
+
+class McpApplyResult {
+  const McpApplyResult({required this.appliedIds, required this.skippedIds});
+
+  final List<String> appliedIds;
+  final List<String> skippedIds;
+
+  int get applied => appliedIds.length;
+  int get skipped => skippedIds.length;
 }

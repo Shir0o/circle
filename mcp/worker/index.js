@@ -33,6 +33,7 @@ const defaultHandler = {
     if (pathname === '/authorize') return handleConsent(request, env);
     if (pathname === '/healthz') return new Response('ok', { headers: { 'content-type': 'text/plain' } });
     if (pathname === '/sync') return handleSync(request, env);
+    if (pathname === '/changes' || pathname === '/changes/ack') return handleChanges(request, env, pathname);
     if (pathname === '/') return landing();
     return new Response('Not found', { status: 404 });
   },
@@ -81,7 +82,7 @@ function landing() {
 </head>
 <body><main>
   <h1>${RESOURCE_NAME} · MCP server</h1>
-  <p>Read-only access to a Circle people directory over the Model Context Protocol.</p>
+  <p>Search Circle and queue changes over the Model Context Protocol. Changes are applied in the Circle app.</p>
   <p>Connect it from Claude or Antigravity with <code>${PUBLIC_URL}/mcp</code>.
      You will be asked for the access password.</p>
 </main></body></html>`;
@@ -129,6 +130,59 @@ async function handleSync(request, env) {
   const snapshot = { people, updatedAt: new Date().toISOString() };
   await env.CIRCLE_DATA.put('snapshot', JSON.stringify(snapshot));
   return json({ ok: true, people: people.length, updatedAt: snapshot.updatedAt });
+}
+
+
+/**
+ * The app's side of queued MCP writes. GET returns pending requests; POST
+ * /changes/ack removes the ids the app applied. Only CIRCLE_SYNC_TOKEN can
+ * reach either, so an MCP client still cannot touch the queue directly.
+ */
+async function handleChanges(request, env, pathname) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': 'authorization, content-type',
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+      },
+    });
+  }
+  const auth = request.headers.get('authorization') || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  if (!(await constantTimeMatches(token, env.CIRCLE_SYNC_TOKEN))) {
+    return json({ error: 'Unauthorized' }, 401);
+  }
+  if (pathname === '/changes') {
+    if (request.method !== 'GET') return json({ error: 'GET only' }, 405);
+    return json({ requests: await readQueue(env) });
+  }
+  if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'Invalid JSON' }, 400);
+  }
+  const ids = Array.isArray(body?.ids) ? body.ids.filter((id) => typeof id === 'string') : [];
+  if (!ids.length) return json({ error: 'Expected { ids: [...] }' }, 400);
+  const remove = new Set(ids);
+  const queue = await readQueue(env);
+  const kept = queue.filter((request) => !remove.has(request.id));
+  await env.CIRCLE_DATA.put('requests', JSON.stringify(kept));
+  return json({ ok: true, removed: queue.length - kept.length, remaining: kept.length });
+}
+
+async function readQueue(env) {
+  const raw = await env.CIRCLE_DATA.get('requests');
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 function json(value, status = 200) {

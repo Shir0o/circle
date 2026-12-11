@@ -94,3 +94,43 @@ test('date helpers handle leap days and day-less birthdays', () => {
   assert.equal(__test__.daysUntilBirthday({ bMonth: 2, bDay: 29 }, new Date('2026-02-27T00:00:00Z')), 1);
   assert.equal(__test__.daysUntilBirthday({ bMonth: 2, bDay: 29 }, new Date('2027-02-28T00:00:00Z')), 0);
 });
+
+test('write handlers queue requests instead of editing the snapshot', async () => {
+  const store = new Map();
+  const env = {
+    CIRCLE_DATA: {
+      async get(key) { return store.get(key) ?? null; },
+      async put(key, value) { store.set(key, value); },
+    },
+  };
+  const write = createHandlers(snapshot, { env, writeEnabled: true });
+
+  const added = await write.add_person({ name: 'Dana Kim', stage: 'teen', bMonth: 4, bDay: 2 });
+  assert.match(added, /Queued Dana Kim/);
+  const updated = await write.update_person({ id: 2, occupation: 'Principal' });
+  assert.match(updated, /Queued changes for Ben Lee/);
+  const deleted = await write.delete_person({ id: 3 });
+  assert.match(deleted, /Queued deletion of Cara Diaz/);
+
+  const queue = JSON.parse(store.get('requests'));
+  assert.equal(queue.length, 3);
+  assert.deepEqual(queue.map((item) => item.op), ['add', 'update', 'delete']);
+  assert.equal(queue[0].person.stage, 'teen');
+  assert.equal(queue[1].changes.occupation, 'Principal');
+  assert.match(await write.list_pending_changes(), /3 changes waiting/);
+});
+
+test('write handlers reject missing ids and missing names', async () => {
+  const store = new Map();
+  const env = { CIRCLE_DATA: { async get(k) { return store.get(k) ?? null; }, async put(k, v) { store.set(k, v); } } };
+  const write = createHandlers(snapshot, { env, writeEnabled: true });
+  await assert.rejects(() => write.add_person({}), /needs a name/);
+  await assert.rejects(() => write.update_person({ id: 99, notes: 'x' }), /No Circle person/);
+  await assert.rejects(() => write.delete_person({ id: 0 }), /positive integer/);
+  assert.equal(store.get('requests'), undefined);
+});
+
+test('write tools stay hidden when write is disabled', async () => {
+  const readOnly = createHandlers(snapshot, { writeEnabled: false });
+  await assert.rejects(() => readOnly.add_person({ name: 'Nope' }), /read-only/);
+});

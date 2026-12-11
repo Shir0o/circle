@@ -1,26 +1,30 @@
 # Circle MCP
 
-A read-only Cloudflare MCP server for the people in Circle. The app publishes a
-snapshot; an AI app searches that snapshot through `https://circle-mcp.yilongwang05.workers.dev/mcp`.
-The MCP side can never change Circle.
+A Cloudflare MCP server for the people in Circle. The app publishes a snapshot;
+an AI app searches it and can **queue** changes, which Circle applies only after
+the person taps **Apply AI changes**. MCP clients never edit Circle directly.
 
 ## How the pieces fit
 
 ```
-Circle app  --POST /sync (Bearer CIRCLE_SYNC_TOKEN)-->  Cloudflare KV
-                                                            |
-AI app     --OAuth /mcp (read-only tools)--------------->  circle-mcp Worker
+Circle app  --POST /sync (Bearer CIRCLE_SYNC_TOKEN)-->  Cloudflare KV snapshot
+     ^                                                      |
+     |  GET /changes + POST /changes/ack                    |
+     +---------------------- queue <--- OAuth /mcp --------+
+                                    (read + queue tools)
 ```
 
 - **Backups** are local JSON and do not go through the Worker.
 - **MCP publishing** is opt-in in Circle → Settings → *AI apps (MCP)*.
 - The OAuth consent password (`MCP_ACCESS_PASSWORD`) is only for connecting an
   MCP client. It is not the sync token and is never stored in the app.
+- **Writes are reviewed**: MCP tools append to a queue; Circle only changes after
+  the person taps Apply AI changes.
 
 ## Connect an MCP client
 
 Use `https://circle-mcp.yilongwang05.workers.dev/mcp` and approve the consent
-screen with the MCP access password. The server exposes four read-only tools:
+screen with the MCP access password. The server exposes read tools and, when `MCP_WRITE_ENABLED="true"`, write tools that queue changes:
 
 | Tool | What it does |
 | --- | --- |
@@ -28,9 +32,19 @@ screen with the MCP access password. The server exposes four read-only tools:
 | `get_person` | One person by id, or a unique name. |
 | `upcoming_birthdays` | Day-bearing birthdays in the next N days, nearest first; day-less birthdays listed separately. |
 | `circle_overview` | Counts by life stage, birthdays this month, and top locations. |
+| `add_person` | Queue a new person. |
+| `update_person` | Queue field changes for an existing id. |
+| `delete_person` | Queue deletion of an existing id. |
+| `list_pending_changes` | Show what is waiting for Circle. |
 
 A static `MCP_AUTH_TOKEN` is also accepted as `Authorization: Bearer ...` for
 CLI/IDE smoke tests.
+
+Writes are a queue, not direct edits: the Worker stores requests under the KV
+key `requests`; Circle's Settings → AI apps (MCP) → **Apply AI changes** fetches
+`/changes`, applies valid requests, acknowledges the applied ids, then
+republishes the snapshot. Requests with missing ids or an empty name stay queued
+and are reported as skipped.
 
 ## Publish from Circle
 

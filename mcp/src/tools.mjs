@@ -157,7 +157,78 @@ export const TOOLS = [
   },
 ];
 
-export function createHandlers(snapshot) {
+export const WRITE_TOOLS = [
+  {
+    name: 'add_person',
+    description:
+      'Queue a new person for Circle. The change appears in Circle Settings → AI apps (MCP) → Apply AI changes; it is not applied until the person taps Apply.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Required full name.' },
+        stage: { type: 'string', enum: ['child', 'teen', 'college', 'working'], default: 'college' },
+        bMonth: { type: 'integer', minimum: 1, maximum: 12 },
+        bDay: { type: 'integer', minimum: 1, maximum: 31 },
+        bYear: { type: 'integer', minimum: 1900, maximum: 2100 },
+        year: { type: 'string' },
+        major: { type: 'string' },
+        school: { type: 'string' },
+        grade: { type: 'string' },
+        occupation: { type: 'string' },
+        location: { type: 'string' },
+        interests: { type: 'array', items: { type: 'string' } },
+        dietary: { type: 'array', items: { type: 'string' } },
+        howKnow: { type: 'string' },
+        notes: { type: 'string' },
+      },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'update_person',
+    description:
+      'Queue field changes for an existing Circle person by id. Only the listed fields change. Apply in Circle Settings → AI apps (MCP).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer', description: 'Circle person id from search_people.' },
+        name: { type: 'string' },
+        stage: { type: 'string', enum: ['child', 'teen', 'college', 'working'] },
+        bMonth: { type: ['integer', 'null'], minimum: 1, maximum: 12 },
+        bDay: { type: ['integer', 'null'], minimum: 1, maximum: 31 },
+        bYear: { type: ['integer', 'null'], minimum: 1900, maximum: 2100 },
+        year: { type: 'string' },
+        major: { type: 'string' },
+        school: { type: 'string' },
+        grade: { type: 'string' },
+        occupation: { type: 'string' },
+        location: { type: 'string' },
+        interests: { type: 'array', items: { type: 'string' } },
+        dietary: { type: 'array', items: { type: 'string' } },
+        howKnow: { type: 'string' },
+        notes: { type: 'string' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'delete_person',
+    description:
+      'Queue deletion of an existing Circle person by id. Apply in Circle Settings → AI apps (MCP).',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'integer' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'list_pending_changes',
+    description: 'List changes queued by MCP tools and waiting for Circle to apply them.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
+
+export function createHandlers(snapshot, { env, writeEnabled = false } = {}) {
   const people = Array.isArray(snapshot?.people) ? snapshot.people : [];
   const now = new Date();
   const byId = new Map(people.map((person) => [Number(person.id), person]));
@@ -268,9 +339,113 @@ export function createHandlers(snapshot) {
         `Birthdays this month: ${birthdaysThisMonth}`,
         '',
         top ? `Top locations:\n${top}` : 'No locations recorded.',
+
       ].join('\n');
     },
+
+    // ---- queued writes -------------------------------------------------
+    // MCP never edits Circle directly. It appends a request; the app applies
+    // it after the person taps Apply, then republishes the snapshot.
+    add_person: async (args = {}) => {
+      assertWrite(writeEnabled);
+      const person = personFields(args);
+      if (!person.name) throw new Error('add_person needs a name.');
+      person.stage = normalizeStage(person.stage ?? 'college');
+      return enqueue(env, { op: 'add', person }, `Queued ${person.name} for Circle.`);
+    },
+
+    update_person: async (args = {}) => {
+      assertWrite(writeEnabled);
+      const id = requireId(args.id);
+      const changes = personFields(args);
+      delete changes.id;
+      if (!Object.keys(changes).length) throw new Error('update_person needs at least one field to change.');
+      if (changes.name !== undefined && !String(changes.name).trim()) throw new Error('Name cannot be empty.');
+      if (changes.stage !== undefined) changes.stage = normalizeStage(changes.stage);
+      const person = people.find((candidate) => Number(candidate.id) === id);
+      if (!person) throw new Error(`No Circle person with id ${id}.`);
+      return enqueue(env, { op: 'update', personId: id, changes }, `Queued changes for ${fullName(person)}.`);
+    },
+
+    delete_person: async (args = {}) => {
+      assertWrite(writeEnabled);
+      const id = requireId(args.id);
+      const person = people.find((candidate) => Number(candidate.id) === id);
+      if (!person) throw new Error(`No Circle person with id ${id}.`);
+      return enqueue(env, { op: 'delete', personId: id }, `Queued deletion of ${fullName(person)}.`);
+    },
+
+    list_pending_changes: async () => {
+      assertWrite(writeEnabled);
+      const requests = await readRequests(env);
+      if (!requests.length) return 'No MCP changes are waiting for Circle.';
+      return `${requests.length} change${requests.length === 1 ? '' : 's'} waiting for Circle:\n\n${requests.map(describeRequest).join('\n')}`;
+    },
   };
+}
+
+const PERSON_FIELDS = [
+  'name', 'stage', 'bMonth', 'bDay', 'bYear', 'year', 'major', 'school',
+  'grade', 'occupation', 'location', 'interests', 'dietary', 'howKnow', 'notes',
+];
+
+const STAGES = new Set(['child', 'teen', 'college', 'working']);
+
+function assertWrite(enabled) {
+  if (!enabled) throw new Error('Circle MCP is read-only. Enable write in the Worker settings.');
+}
+
+function requireId(value) {
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) throw new Error('A positive integer person id is required.');
+  return id;
+}
+
+function normalizeStage(value) {
+  const stage = STAGE_ALIASES[String(value)] ?? String(value);
+  if (!STAGES.has(stage)) throw new Error(`Unknown stage: ${value}`);
+  return stage;
+}
+
+function personFields(args) {
+  const result = {};
+  for (const field of PERSON_FIELDS) {
+    if (args[field] !== undefined) result[field] = args[field];
+  }
+  return result;
+}
+
+async function readRequests(env) {
+  if (!env?.CIRCLE_DATA) return [];
+  const raw = await env.CIRCLE_DATA.get('requests');
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function enqueue(env, request, success) {
+  if (!env?.CIRCLE_DATA) throw new Error('MCP storage is not configured.');
+  const requests = await readRequests(env);
+  if (requests.length >= 100) throw new Error('There are already 100 changes waiting for Circle.');
+  const queued = {
+    id: crypto.randomUUID(),
+    at: new Date().toISOString(),
+    ...request,
+  };
+  requests.push(queued);
+  await env.CIRCLE_DATA.put('requests', JSON.stringify(requests));
+  return `${success} It is waiting in Circle → Settings → AI apps (MCP); tap “Apply AI changes” there.`;
+}
+
+function describeRequest(request) {
+  if (request.op === 'add') return `- add ${request.person?.name ?? 'person'}`;
+  if (request.op === 'update') return `- update person ${request.personId}: ${Object.keys(request.changes ?? {}).join(', ')}`;
+  if (request.op === 'delete') return `- delete person ${request.personId}`;
+  return `- ${request.op}`;
 }
 
 export const __test__ = { birthdayLabel, daysUntilBirthday, ageOf, turnsAge, searchable };
