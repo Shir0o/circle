@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/Shir0o/circle/compare/v1.4.0...v1.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* accept the MCP connection URL when publishing ([#62](https://github.com/Shir0o/circle/issues/62)) ([00e8824](https://github.com/Shir0o/circle/commit/00e882428385f1b47b8c652f1168e53480510c9e))
+
 ## [1.4.0](https://github.com/Shir0o/circle/compare/v1.3.3...v1.4.0) (2026-12-11)
 
 
