@@ -50,3 +50,8 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 /test/goldens/
+
+# Circle MCP
+/mcp/node_modules/
+/mcp/.wrangler/
+/mcp/.dev.vars

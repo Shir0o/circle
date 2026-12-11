@@ -1,0 +1,27 @@
+name = "circle-mcp"
+main = "worker/index.js"
+compatibility_date = "2026-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+# OAuth tokens and dynamic client registrations.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "0f87e7b96438456eaea2fa28cc9e95c1"
+
+# The Circle app publishes one people snapshot here; MCP readers read it.
+[[kv_namespaces]]
+binding = "CIRCLE_DATA"
+id = "1dafaa681dca4f2c8676c5486d286bd3"
+
+[vars]
+MCP_OWNER_ID = "circle-owner"
+
+# Secrets (never in this file):
+#   npx wrangler secret put MCP_ACCESS_PASSWORD   # consent-screen password
+#   npx wrangler secret put MCP_AUTH_TOKEN        # optional static Bearer token for CLI/IDE clients
+#   npx wrangler secret put CIRCLE_SYNC_TOKEN     # bearer token for POST /sync
+#
+# For local `wrangler dev`, put the same values in mcp/.dev.vars.
+
+[observability]
+enabled = true

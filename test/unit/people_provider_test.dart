@@ -267,4 +267,36 @@ void main() {
       ]);
     });
   });
+
+  group('PeopleProvider restore', () {
+    test('replacePeople writes the backup and notifies', () async {
+      SharedPreferences.setMockInitialValues({
+        'circle_people_v1': jsonEncode([person(id: 1, name: 'Old').toJson()]),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+      var notified = 0;
+      provider.addListener(() => notified++);
+
+      await provider.replacePeople([person(id: 2, name: 'New')]);
+
+      expect(provider.people.map((p) => p.name), ['New']);
+      expect(notified, 1);
+      expect(jsonDecode(prefs.getString('circle_people_v1')!), hasLength(1));
+    });
+
+    test('replacing drops a selection that is no longer present', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+      await provider.savePerson(person(id: 1, name: 'Selected'));
+      provider.selectPersonById(1);
+
+      await provider.replacePeople([person(id: 2, name: 'Other')]);
+
+      expect(provider.selectedPerson, isNull);
+    });
+  });
 }

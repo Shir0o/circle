@@ -115,6 +115,19 @@ class PeopleProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Replace the whole circle from a backup. The backup is decoded and
+  /// validated before this is called; the current key is overwritten only after
+  /// the new list is ready.
+  Future<void> replacePeople(List<Person> people) async {
+    _people = List<Person>.from(people);
+    if (_selectedPerson != null &&
+        !_people.any((person) => person.id == _selectedPerson!.id)) {
+      _selectedPerson = null;
+    }
+    await _persist();
+    notifyListeners();
+  }
+
   List<Person> get filteredPeople {
     final q = _searchQuery.trim().toLowerCase();
     final filter = _stageFilter;
