@@ -213,5 +213,6 @@ void main() {
     expect(find.text('Export & backup'), findsOneWidget);
     expect(find.text('AI apps (MCP)'), findsOneWidget);
     expect(find.text('MCP server URL'), findsOneWidget);
+    expect(find.text('Apply AI changes'), findsOneWidget);
   });
 }

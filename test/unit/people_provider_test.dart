@@ -7,6 +7,7 @@ import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/providers/people_provider.dart';
+import 'package:circle/services/circle_mcp.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -297,6 +298,53 @@ void main() {
       await provider.replacePeople([person(id: 2, name: 'Other')]);
 
       expect(provider.selectedPerson, isNull);
+    });
+  });
+
+  group('PeopleProvider MCP changes', () {
+    test('add, update and delete are applied together', () async {
+      SharedPreferences.setMockInitialValues({
+        'circle_people_v1': jsonEncode([
+          person(id: 1, name: 'Maya Chen').toJson(),
+          person(id: 2, name: 'Ben Lee').toJson(),
+        ]),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+
+      final result = await provider.applyMcpChanges(const [
+        CircleMcpChange(
+          id: 'a',
+          op: 'add',
+          person: {'name': 'Dana Kim', 'stage': 'teen', 'bMonth': 4, 'bDay': 2},
+        ),
+        CircleMcpChange(id: 'b', op: 'update', personId: 2, changes: {'occupation': 'Principal'}),
+        CircleMcpChange(id: 'c', op: 'delete', personId: 1),
+      ]);
+
+      expect(result.applied, 3);
+      expect(provider.people.map((p) => p.name), ['Ben Lee', 'Dana Kim']);
+      expect(provider.people.first.occupation, 'Principal');
+      expect(provider.people.last.id, 3);
+      expect(jsonDecode(prefs.getString('circle_people_v1')!), hasLength(2));
+    });
+
+    test('missing targets are skipped and stay queued', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+
+      final result = await provider.applyMcpChanges(const [
+        CircleMcpChange(id: 'missing', op: 'update', personId: 99, changes: {'notes': 'x'}),
+        CircleMcpChange(id: 'nameless', op: 'add', person: {'name': ' '}),
+        CircleMcpChange(id: 'unknown', op: 'wat'),
+      ]);
+
+      expect(result.applied, 0);
+      expect(result.skipped, 3);
+      expect(provider.people, isEmpty);
     });
   });
 }

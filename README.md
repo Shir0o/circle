@@ -18,7 +18,7 @@
 - 🌗 **Light & Dark Mode**: Modern warm light theme and rich dark theme with persistent preference saving.
 - 💾 **Local Persistence**: Automatic JSON state storage via `shared_preferences`.
 - 🗄️ **Backup & Restore**: Save the whole circle to a readable JSON file and restore it on any device.
-- 🤖 **AI Apps (MCP)**: Publish a read-only Cloudflare MCP snapshot so Claude or another MCP client can search your circle. See [`mcp/README.md`](mcp/README.md).
+- 🤖 **AI Apps (MCP)**: Publish a Cloudflare MCP snapshot so Claude or another MCP client can search your circle and queue changes; Circle applies them after review. See [`mcp/README.md`](mcp/README.md).
 
 ---
 

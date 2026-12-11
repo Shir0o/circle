@@ -106,7 +106,7 @@ function page(client, handle, error) {
 <body>
 <main>
   <h1>${esc(RESOURCE_NAME)}</h1>
-  <p><strong>${esc(client)}</strong> wants to read your people through ${esc(RESOURCE_NAME)}.</p>
+  <p><strong>${esc(client)}</strong> wants to read your people and queue changes through ${esc(RESOURCE_NAME)}.</p>
   <form method="post">
     <input type="hidden" name="handle" value="${esc(handle)}">
     <label for="password">Access password</label>
@@ -114,7 +114,7 @@ function page(client, handle, error) {
     ${error ? `<p class="err">${esc(error)}</p>` : ''}
     <button type="submit">Allow access</button>
   </form>
-  <p class="fine">Read-only. The server can search and read your Circle; it cannot change it.</p>
+  <p class="fine">Queued. The server can search, read, and queue changes; nothing is applied until you tap Apply AI changes in Circle.</p>
 </main>
 </body>
 </html>`;

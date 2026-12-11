@@ -64,4 +64,34 @@ void main() {
       throwsA(predicate((error) => error.toString().contains('Unauthorized'))),
     );
   });
+
+  test('fetchChanges reads the queue and ack posts the applied ids', () async {
+    final requests = <http.Request>[];
+    final publisher = CircleMcpPublisher(
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'requests': [
+                {'id': 'r1', 'op': 'update', 'personId': 1, 'changes': {'notes': 'New'}},
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'ok': true, 'removed': 1}), 200);
+      }),
+    );
+    const settings = CircleMcpSettings(url: defaultCircleMcpUrl, token: 'secret');
+
+    final changes = await publisher.fetchChanges(settings);
+    expect(changes.single.id, 'r1');
+    expect(changes.single.personId, 1);
+    expect(changes.single.changes!['notes'], 'New');
+
+    expect(await publisher.ackChanges(settings, ['r1']), 1);
+    expect(requests[1].url.path, '/changes/ack');
+    expect(jsonDecode(requests[1].body)['ids'], ['r1']);
+  });
 }
