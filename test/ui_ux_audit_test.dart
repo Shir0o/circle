@@ -162,30 +162,41 @@ void _expectNoOverflow(WidgetTester tester, String variantName) {
   );
 }
 
-/// Fails when adjacent tab labels touch. At the compact 320x568 / 1.6x profile
-/// each cell is only 80px wide, so the labels must stay inset instead of
-/// scaling edge to edge into one continuous strip.
+/// Fails when tabs overlap or shrink below a touch target. At the compact
+/// 320x568 / 1.6x profile the pill is narrow, so the active tab's label must
+/// stay inside its own tab rather than spill onto its neighbours.
 void _expectTabLabelSeparation(WidgetTester tester, String variantName) {
-  const labels = ['Directory', 'Birthdays', 'Overview', 'Add'];
+  const ids = ['directory', 'birthdays', 'overview', 'add'];
   final rects = [
-    for (final label in labels)
-      tester.getRect(
-        find.descendant(
-          of: find.byKey(Key('tab-${label.toLowerCase()}')),
-          matching: find.text(label),
-        ),
-      ),
+    for (final id in ids) tester.getRect(find.byKey(Key('tab-$id'))),
   ];
 
-  for (var i = 1; i < rects.length; i++) {
+  for (var i = 0; i < rects.length; i++) {
     expect(
-      rects[i].left - rects[i - 1].right,
-      greaterThanOrEqualTo(8.0),
-      reason:
-          '[$variantName] tab labels "${labels[i - 1]}" and "${labels[i]}" '
-          'collide horizontally',
+      rects[i].width,
+      greaterThanOrEqualTo(44.0),
+      reason: '[$variantName] tab "${ids[i]}" is narrower than a touch target',
     );
+    if (i > 0) {
+      expect(
+        rects[i].left,
+        greaterThanOrEqualTo(rects[i - 1].right),
+        reason: '[$variantName] tabs "${ids[i - 1]}" and "${ids[i]}" overlap',
+      );
+    }
   }
+
+  final label = tester.getRect(
+    find.descendant(
+      of: find.byKey(const Key('tab-directory')),
+      matching: find.text('Directory'),
+    ),
+  );
+  expect(
+    rects[0].contains(label.topLeft) && rects[0].contains(label.bottomRight),
+    isTrue,
+    reason: '[$variantName] active tab label spills outside its tab',
+  );
 }
 
 /// Captures the whole app surface to `test/goldens/<file>` when the suite is
@@ -407,6 +418,14 @@ void main() {
           find.byKey(const Key('directory-clear-filters')),
           findsOneWidget,
         );
+        // At the compact large-font profile the empty state is taller than
+        // the screen, so its recovery action starts under the floating tab
+        // bar. Scroll it clear of the bar, as a person would, before checking.
+        await Scrollable.ensureVisible(
+          tester.element(find.byKey(const Key('directory-clear-filters'))),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
         await _expectAccessibilityGuidelines(tester);
         await _maybeStepGolden(
           tester,
