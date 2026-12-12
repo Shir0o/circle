@@ -33,6 +33,7 @@ screen with the MCP access password. The server exposes read tools and, when `MC
 | `upcoming_birthdays` | Day-bearing birthdays in the next N days, nearest first; day-less birthdays listed separately. |
 | `circle_overview` | Counts by life stage, birthdays this month, and top locations. |
 | `add_person` | Queue a new person. |
+| `add_people` | Queue up to 100 new people with one storage write (use for imports). |
 | `update_person` | Queue field changes for an existing id. |
 | `delete_person` | Queue deletion of an existing id. |
 | `list_pending_changes` | Show what is waiting for Circle. |
