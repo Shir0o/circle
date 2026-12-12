@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/Shir0o/circle/compare/v1.6.1...v1.7.0) (2026-12-12)
+
+
+### Features
+
+* drop the Birthdays tab and add a Recent sort to the Directory ([#73](https://github.com/Shir0o/circle/issues/73)) ([78c2088](https://github.com/Shir0o/circle/commit/78c2088976dcdb6e90730450cac0aa82e0ac3b21))
+
 ## [1.6.1](https://github.com/Shir0o/circle/compare/v1.6.0...v1.6.1) (2026-12-12)
 
 
