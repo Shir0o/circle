@@ -69,16 +69,11 @@ class _FormScreenState extends State<FormScreen> {
     _notesController = TextEditingController(text: p?.notes ?? '');
 
     _nameController.addListener(_onNameChanged);
-    _locationController.addListener(_onLocationChanged);
   }
 
   void _onNameChanged() {
     _applyTitleCase(_nameController);
     if (mounted) setState(() {});
-  }
-
-  void _onLocationChanged() {
-    _applyTitleCase(_locationController);
   }
 
   /// Reformats [controller] to title case in place, keeping the caret where it
@@ -170,7 +165,7 @@ class _FormScreenState extends State<FormScreen> {
       school: _schoolController.text.trim(),
       grade: _gradeController.text.trim(),
       occupation: _occupationController.text.trim(),
-      location: titleCase(_locationController.text.trim()),
+      location: _locationController.text.trim(),
       interests: interests,
       dietary: dietary,
       howKnow: _howKnowController.text.trim(),
