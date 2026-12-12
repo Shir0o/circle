@@ -166,7 +166,7 @@ void _expectNoOverflow(WidgetTester tester, String variantName) {
 /// 320x568 / 1.6x profile the pill is narrow, so the active tab's label must
 /// stay inside its own tab rather than spill onto its neighbours.
 void _expectTabLabelSeparation(WidgetTester tester, String variantName) {
-  const ids = ['directory', 'birthdays', 'overview', 'add'];
+  const ids = ['directory', 'overview', 'add'];
   final rects = [
     for (final id in ids) tester.getRect(find.byKey(Key('tab-$id'))),
   ];
@@ -217,7 +217,7 @@ Future<void> _maybeGolden(
 ///
 /// The canonical file name is reserved for the `phone_light` profile; every
 /// other profile gets its name appended (for example
-/// `circle_step2_birthdays_phone_dark.png`) so the dark and large-font captures
+/// `circle_step2_recent_phone_dark.png`) so the dark and large-font captures
 /// do not overwrite the baseline. A plain `flutter test` run writes nothing.
 Future<void> _maybeStepGolden(
   WidgetTester tester,
@@ -292,20 +292,21 @@ void main() {
         // leaves only a small margin between adjacent tabs.
         _expectTabLabelSeparation(tester, variant.name);
 
-        // Birthdays is the first non-default tab in the shell: tapping it
-        // exercises the app's primary navigation path.
-        await tester.tap(find.byKey(const Key('tab-birthdays')));
+        // Switching the Directory to Recent exercises the header's sort
+        // toggle at every profile.
+        await tester.tap(find.byKey(const Key('sort-recent')));
         await tester.pumpAndSettle();
 
-        _expectNoOverflow(tester, '${variant.name}_step2_birthdays');
-        expect(find.text('Next up in your circle'), findsOneWidget);
+        _expectNoOverflow(tester, '${variant.name}_step2_recent');
         expect(find.byKey(const Key('circle-tab-bar')), findsOneWidget);
         await _expectAccessibilityGuidelines(tester);
         await _maybeStepGolden(
           tester,
-          'circle_step2_birthdays.png',
+          'circle_step2_recent.png',
           variant: variant,
         );
+        await tester.tap(find.byKey(const Key('sort-name')));
+        await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const Key('tab-overview')));
         await tester.pumpAndSettle();

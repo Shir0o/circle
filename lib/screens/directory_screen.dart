@@ -8,9 +8,7 @@ import '../theme/design_tokens.dart';
 import 'profile_screen.dart';
 
 class DirectoryScreen extends StatefulWidget {
-  final ValueChanged<int>? onSwitchTab;
-
-  const DirectoryScreen({super.key, this.onSwitchTab});
+  const DirectoryScreen({super.key});
 
   @override
   State<DirectoryScreen> createState() => _DirectoryScreenState();
@@ -64,67 +62,59 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: title and count line. Add lives in the tab bar.
+            // Header: title and count line beside the sort toggle. Add lives
+            // in the tab bar. Enlarged text would squeeze the title into
+            // wrapping, so the toggle drops below it instead.
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Circle',
-                    style: GoogleFonts.nunito(
-                      fontSize: 27,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.54,
-                      color: tokens.text,
-                      height: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${people.length} of $total people',
-                    style: GoogleFonts.nunito(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: tokens.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Next-birthday hint, tappable to jump to the Birthdays tab.
-            InkWell(
-              key: const Key('next-birthday-hint'),
-              onTap: widget.onSwitchTab == null
-                  ? null
-                  : () => widget.onSwitchTab!(1),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: tokens.accent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        provider.nextBirthdayBannerText,
+              padding: const EdgeInsets.fromLTRB(22, 10, 22, 12),
+              child: Builder(
+                builder: (context) {
+                  final titleBlock = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Circle',
                         style: GoogleFonts.nunito(
-                          fontSize: 12.5,
+                          fontSize: 27,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.54,
+                          color: tokens.text,
+                          height: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${people.length} of $total people',
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: tokens.muted,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  );
+                  final toggle = _SortToggle(
+                    sort: provider.sort,
+                    onChanged: provider.setSort,
+                  );
+                  if (MediaQuery.textScalerOf(context).scale(13) > 16) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        titleBlock,
+                        const SizedBox(height: 10),
+                        toggle,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: titleBlock),
+                      const SizedBox(width: 12),
+                      toggle,
+                    ],
+                  );
+                },
               ),
             ),
 
@@ -335,6 +325,79 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
   }
 }
 
+/// A two-way pill switching the list between A–Z and newest-added first.
+class _SortToggle extends StatelessWidget {
+  final PeopleSort sort;
+  final ValueChanged<PeopleSort> onChanged;
+
+  const _SortToggle({required this.sort, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return Container(
+      key: const Key('directory-sort'),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: tokens.chipBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _segment(tokens, PeopleSort.name, 'A–Z', 'Sort by name'),
+          _segment(
+            tokens,
+            PeopleSort.recent,
+            'Recent',
+            'Sort by recently added',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _segment(
+    DesignTokens tokens,
+    PeopleSort value,
+    String label,
+    String semanticLabel,
+  ) {
+    final active = sort == value;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: semanticLabel,
+      excludeSemantics: true,
+      onTap: () => onChanged(value),
+      child: GestureDetector(
+        key: Key('sort-${value.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: active ? tokens.accentBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.nunito(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: active ? tokens.accentDeep : tokens.muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _StageChip extends StatelessWidget {
   final String chipKey;
   final String label;
@@ -530,15 +593,17 @@ class _PersonCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    const SizedBox(height: 2),
-                    Text(
-                      metaLine,
-                      style: GoogleFonts.nunito(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: tokens.faint,
+                    if (metaLine.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        metaLine,
+                        style: GoogleFonts.nunito(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.faint,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
