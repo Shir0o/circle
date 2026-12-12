@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/Shir0o/circle/compare/v1.6.0...v1.6.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **form:** stop rewriting location case while typing ([#71](https://github.com/Shir0o/circle/issues/71)) ([51cd139](https://github.com/Shir0o/circle/commit/51cd1394ad13fba6146603c0ec1b6116d8129380))
+
 ## [1.6.0](https://github.com/Shir0o/circle/compare/v1.5.0...v1.6.0) (2026-12-12)
 
 
