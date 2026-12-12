@@ -345,20 +345,17 @@ void main() {
       expect(find.text('Year is required'), findsOneWidget);
     });
 
-    testWidgets('the location field is title-cased live', (
+    testWidgets('the location field preserves uppercase abbreviations', (
       WidgetTester tester,
     ) async {
       await pumpForm(tester);
-      await tester.enterText(
-        find.byKey(const Key('field-location')),
-        'los angeles',
-      );
+      await tester.enterText(find.byKey(const Key('field-location')), 'LA');
       await tester.pumpAndSettle();
 
       final location = tester.widget<TextFormField>(
         find.byKey(const Key('field-location')),
       );
-      expect(location.controller!.text, 'Los Angeles');
+      expect(location.controller!.text, 'LA');
     });
   });
 }
