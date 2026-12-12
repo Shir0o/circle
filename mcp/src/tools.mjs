@@ -157,6 +157,24 @@ export const TOOLS = [
   },
 ];
 
+const ADD_PERSON_PROPERTIES = {
+  name: { type: 'string', description: 'Required full name.' },
+  stage: { type: 'string', enum: ['child', 'teen', 'college', 'working'], default: 'college' },
+  bMonth: { type: 'integer', minimum: 1, maximum: 12 },
+  bDay: { type: 'integer', minimum: 1, maximum: 31 },
+  bYear: { type: 'integer', minimum: 1900, maximum: 2100 },
+  year: { type: 'string' },
+  major: { type: 'string' },
+  school: { type: 'string' },
+  grade: { type: 'string' },
+  occupation: { type: 'string' },
+  location: { type: 'string' },
+  interests: { type: 'array', items: { type: 'string' } },
+  dietary: { type: 'array', items: { type: 'string' } },
+  howKnow: { type: 'string' },
+  notes: { type: 'string' },
+};
+
 export const WRITE_TOOLS = [
   {
     name: 'add_person',
@@ -164,24 +182,25 @@ export const WRITE_TOOLS = [
       'Queue a new person for Circle. The change appears in Circle Settings → AI apps (MCP) → Apply AI changes; it is not applied until the person taps Apply.',
     inputSchema: {
       type: 'object',
-      properties: {
-        name: { type: 'string', description: 'Required full name.' },
-        stage: { type: 'string', enum: ['child', 'teen', 'college', 'working'], default: 'college' },
-        bMonth: { type: 'integer', minimum: 1, maximum: 12 },
-        bDay: { type: 'integer', minimum: 1, maximum: 31 },
-        bYear: { type: 'integer', minimum: 1900, maximum: 2100 },
-        year: { type: 'string' },
-        major: { type: 'string' },
-        school: { type: 'string' },
-        grade: { type: 'string' },
-        occupation: { type: 'string' },
-        location: { type: 'string' },
-        interests: { type: 'array', items: { type: 'string' } },
-        dietary: { type: 'array', items: { type: 'string' } },
-        howKnow: { type: 'string' },
-        notes: { type: 'string' },
-      },
+      properties: ADD_PERSON_PROPERTIES,
       required: ['name'],
+    },
+  },
+  {
+    name: 'add_people',
+    description:
+      'Queue up to 100 new people for Circle in one call (one storage write, so prefer it over add_person for imports). Each person takes the same fields as add_person. Apply in Circle Settings → AI apps (MCP).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        people: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 100,
+          items: { type: 'object', properties: ADD_PERSON_PROPERTIES, required: ['name'] },
+        },
+      },
+      required: ['people'],
     },
   },
   {
@@ -354,6 +373,21 @@ export function createHandlers(snapshot, { env, writeEnabled = false } = {}) {
       return enqueue(env, { op: 'add', person }, `Queued ${person.name} for Circle.`);
     },
 
+    add_people: async (args = {}) => {
+      assertWrite(writeEnabled);
+      const list = Array.isArray(args.people) ? args.people : [];
+      if (!list.length) throw new Error('add_people needs a non-empty people list.');
+      if (list.length > 100) throw new Error('add_people takes at most 100 people per call.');
+      const requests = list.map((entry, index) => {
+        const person = personFields(entry ?? {});
+        if (!person.name) throw new Error(`add_people: person ${index + 1} needs a name.`);
+        person.stage = normalizeStage(person.stage ?? 'college');
+        return { op: 'add', person };
+      });
+      const count = `${requests.length} ${requests.length === 1 ? 'person' : 'people'}`;
+      return enqueue(env, requests, `Queued ${count} for Circle.`);
+    },
+
     update_person: async (args = {}) => {
       assertWrite(writeEnabled);
       const id = requireId(args.id);
@@ -427,16 +461,17 @@ async function readRequests(env) {
   }
 }
 
+// Accepts one request or a list, and always writes the queue once.
 async function enqueue(env, request, success) {
   if (!env?.CIRCLE_DATA) throw new Error('MCP storage is not configured.');
+  const incoming = Array.isArray(request) ? request : [request];
   const requests = await readRequests(env);
   if (requests.length >= 100) throw new Error('There are already 100 changes waiting for Circle.');
-  const queued = {
-    id: crypto.randomUUID(),
-    at: new Date().toISOString(),
-    ...request,
-  };
-  requests.push(queued);
+  if (requests.length + incoming.length > 100) {
+    throw new Error(`Only ${100 - requests.length} more changes fit; ${requests.length} are already waiting for Circle.`);
+  }
+  const at = new Date().toISOString();
+  for (const item of incoming) requests.push({ id: crypto.randomUUID(), at, ...item });
   await env.CIRCLE_DATA.put('requests', JSON.stringify(requests));
   return `${success} It is waiting in Circle → Settings → AI apps (MCP); tap “Apply AI changes” there.`;
 }

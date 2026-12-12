@@ -134,3 +134,38 @@ test('write tools stay hidden when write is disabled', async () => {
   const readOnly = createHandlers(snapshot, { writeEnabled: false });
   await assert.rejects(() => readOnly.add_person({ name: 'Nope' }), /read-only/);
 });
+
+test('add_people queues many people with one storage write', async () => {
+  const store = new Map();
+  let puts = 0;
+  const env = {
+    CIRCLE_DATA: {
+      async get(key) { return store.get(key) ?? null; },
+      async put(key, value) { puts += 1; store.set(key, value); },
+    },
+  };
+  const write = createHandlers(snapshot, { env, writeEnabled: true });
+
+  const result = await write.add_people({
+    people: [{ name: 'Dana Kim', stage: 'teens' }, { name: 'Eli Park' }],
+  });
+  assert.match(result, /Queued 2 people/);
+  assert.equal(puts, 1);
+  const queue = JSON.parse(store.get('requests'));
+  assert.deepEqual(queue.map((item) => item.person.name), ['Dana Kim', 'Eli Park']);
+  assert.deepEqual(queue.map((item) => item.person.stage), ['teen', 'college']);
+  assert.notEqual(queue[0].id, queue[1].id);
+});
+
+test('add_people rejects bad input and overfilling the queue without writing', async () => {
+  const store = new Map([['requests', JSON.stringify(Array.from({ length: 99 }, (_, i) => ({ id: String(i), op: 'add' })))]]);
+  let puts = 0;
+  const env = { CIRCLE_DATA: { async get(k) { return store.get(k) ?? null; }, async put(k, v) { puts += 1; store.set(k, v); } } };
+  const write = createHandlers(snapshot, { env, writeEnabled: true });
+  await assert.rejects(() => write.add_people({ people: [] }), /non-empty/);
+  await assert.rejects(() => write.add_people({ people: [{ name: 'Ok' }, { notes: 'no name' }] }), /person 2 needs a name/);
+  await assert.rejects(() => write.add_people({ people: [{ name: 'A' }, { name: 'B' }] }), /Only 1 more changes fit/);
+  assert.equal(puts, 0);
+  assert.match(await write.add_people({ people: [{ name: 'A' }] }), /Queued 1 person/);
+  assert.equal(puts, 1);
+});
