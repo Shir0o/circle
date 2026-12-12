@@ -74,6 +74,10 @@ void main() {
         expect(find.bySemanticsLabel(name), findsOneWidget);
       }
 
+      // The tab bar's Add is the only add button: the Directory header has
+      // none of its own.
+      expect(find.bySemanticsLabel('Add person'), findsNothing);
+
       // Add is a round accent button.
       final add = tester.widget<Container>(
         find.descendant(

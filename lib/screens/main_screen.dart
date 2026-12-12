@@ -52,10 +52,7 @@ class _MainScreenState extends State<MainScreen> {
                 child: IndexedStack(
                   index: _currentIndex,
                   children: [
-                    DirectoryScreen(
-                      onSwitchTab: _switchTab,
-                      onOpenAdd: _openAdd,
-                    ),
+                    DirectoryScreen(onSwitchTab: _switchTab),
                     const BirthdaysScreen(),
                     const OverviewScreen(),
                   ],

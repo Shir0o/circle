@@ -9,9 +9,8 @@ import 'profile_screen.dart';
 
 class DirectoryScreen extends StatefulWidget {
   final ValueChanged<int>? onSwitchTab;
-  final VoidCallback? onOpenAdd;
 
-  const DirectoryScreen({super.key, this.onSwitchTab, this.onOpenAdd});
+  const DirectoryScreen({super.key, this.onSwitchTab});
 
   @override
   State<DirectoryScreen> createState() => _DirectoryScreenState();
@@ -65,79 +64,29 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: title, count line and round add button.
+            // Header: title and count line. Add lives in the tab bar.
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Circle',
-                          style: GoogleFonts.nunito(
-                            fontSize: 27,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.54,
-                            color: tokens.text,
-                            height: 1,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${people.length} of $total people',
-                          style: GoogleFonts.nunito(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.muted,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Circle',
+                    style: GoogleFonts.nunito(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.54,
+                      color: tokens.text,
+                      height: 1,
                     ),
                   ),
-                  Semantics(
-                    label: 'Add person',
-                    button: true,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: tokens.accent,
-                        boxShadow: [
-                          BoxShadow(
-                            color: tokens.accent.withValues(alpha: 0.7),
-                            blurRadius: 18,
-                            spreadRadius: -6,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          key: const Key('add-person-button'),
-                          customBorder: const CircleBorder(),
-                          onTap: widget.onOpenAdd,
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Center(
-                              // The icon is decorative: the button is named
-                              // by the Semantics wrapper above. Using an Icon
-                              // keeps the glyph inside the 48px circle at
-                              // large text scales.
-                              child: const ExcludeSemantics(
-                                child: Icon(
-                                  Icons.add_rounded,
-                                  color: Colors.white,
-                                  size: 26,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${people.length} of $total people',
+                    style: GoogleFonts.nunito(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.muted,
                     ),
                   ),
                 ],
