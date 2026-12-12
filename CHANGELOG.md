@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/Shir0o/circle/compare/v1.5.0...v1.6.0) (2026-12-12)
+
+
+### Features
+
+* floating pill bottom nav bar ([#68](https://github.com/Shir0o/circle/issues/68)) ([b5d97b6](https://github.com/Shir0o/circle/commit/b5d97b6cb3943ba23e1300756069877098cf5bf4))
+
 ## [1.5.0](https://github.com/Shir0o/circle/compare/v1.4.1...v1.5.0) (2026-12-11)
 
 
