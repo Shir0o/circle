@@ -17,7 +17,6 @@ class DesignTokens {
   final Color divider;
   final Color track;
   final Color tabInactive;
-  final Color tabbar;
   final Color accent;
   final Color accentBg;
   final Color accentBorder;
@@ -45,7 +44,6 @@ class DesignTokens {
     required this.divider,
     required this.track,
     required this.tabInactive,
-    required this.tabbar,
     required this.accent,
     required this.accentBg,
     required this.accentBorder,
@@ -74,7 +72,6 @@ class DesignTokens {
     divider: Color(0xFFF6EFE4),
     track: Color(0xFFF3EADD),
     tabInactive: Color(0xFF7A6C5B),
-    tabbar: Color(0xF0FFFBF3),
     accent: Color(0xFFFF6B4A),
     accentBg: Color(0xFFFFEEE8),
     accentBorder: Color(0xFFFFD9CC),
@@ -103,7 +100,6 @@ class DesignTokens {
     divider: Color(0xFF2C231B),
     track: Color(0xFF342A20),
     tabInactive: Color(0xFF8D7F70),
-    tabbar: Color(0xF01B1712),
     accent: Color(0xFFFF6B4A),
     accentBg: Color(0x29FF6B4A),
     accentBorder: Color(0x52FF6B4A),

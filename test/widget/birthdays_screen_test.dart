@@ -48,7 +48,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(CircleApp(clock: Clock(() => fixed), prefs: prefs));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Birthdays'));
+    await tester.tap(find.byKey(const Key('tab-birthdays')));
     await tester.pumpAndSettle();
   }
 

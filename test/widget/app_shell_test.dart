@@ -35,13 +35,17 @@ void main() {
 
   const accent = Color(0xFFFF6B4A);
 
-  BoxDecoration dotDecoration(WidgetTester tester, String id) {
-    final container = tester.widget<Container>(find.byKey(Key('tab-dot-$id')));
+  const accentBg = Color(0xFFFFEEE8);
+
+  BoxDecoration tabDecoration(WidgetTester tester, String id) {
+    final container = tester.widget<AnimatedContainer>(
+      find.byKey(Key('tab-bg-$id')),
+    );
     return container.decoration! as BoxDecoration;
   }
 
   testWidgets(
-    'tab bar shows four text tabs with a dot on the active tab only',
+    'floating tab bar labels only the active tab and offers a round Add',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -50,16 +54,36 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('circle-tab-bar')), findsOneWidget);
-      expect(find.text('Directory'), findsOneWidget);
-      expect(find.text('Birthdays'), findsOneWidget);
-      expect(find.text('Overview'), findsOneWidget);
-      expect(find.text('Add'), findsOneWidget);
+      for (final id in ['directory', 'birthdays', 'overview', 'add']) {
+        expect(find.byKey(Key('tab-$id')), findsOneWidget);
+      }
 
-      // Active tab (Directory) gets the accent dot; the rest are transparent.
-      expect(dotDecoration(tester, 'directory').color, accent);
-      expect(dotDecoration(tester, 'birthdays').color, Colors.transparent);
-      expect(dotDecoration(tester, 'overview').color, Colors.transparent);
-      expect(dotDecoration(tester, 'add').color, Colors.transparent);
+      // Only the active tab (Directory) shows its label, on a tinted pill.
+      final bar = find.byKey(const Key('circle-tab-bar'));
+      Finder label(String text) =>
+          find.descendant(of: bar, matching: find.text(text));
+      expect(label('Directory'), findsOneWidget);
+      expect(label('Birthdays'), findsNothing);
+      expect(label('Overview'), findsNothing);
+      expect(tabDecoration(tester, 'directory').color, accentBg);
+      expect(tabDecoration(tester, 'birthdays').color, Colors.transparent);
+      expect(tabDecoration(tester, 'overview').color, Colors.transparent);
+
+      // Every tab keeps its name for assistive tech, icon-only or not.
+      for (final name in ['Directory', 'Birthdays', 'Overview', 'Add']) {
+        expect(find.bySemanticsLabel(name), findsOneWidget);
+      }
+
+      // Add is a round accent button.
+      final add = tester.widget<Container>(
+        find.descendant(
+          of: find.byKey(const Key('tab-add')),
+          matching: find.byType(Container),
+        ),
+      );
+      final addDecoration = add.decoration! as BoxDecoration;
+      expect(addDecoration.color, accent);
+      expect(addDecoration.shape, BoxShape.circle);
     },
   );
 
@@ -70,11 +94,20 @@ void main() {
     await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Birthdays'));
+    await tester.tap(find.byKey(const Key('tab-birthdays')));
     await tester.pumpAndSettle();
 
-    expect(dotDecoration(tester, 'birthdays').color, accent);
-    expect(dotDecoration(tester, 'directory').color, Colors.transparent);
+    expect(tabDecoration(tester, 'birthdays').color, accentBg);
+    expect(tabDecoration(tester, 'directory').color, Colors.transparent);
+    final bar = find.byKey(const Key('circle-tab-bar'));
+    expect(
+      find.descendant(of: bar, matching: find.text('Birthdays')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: bar, matching: find.text('Directory')),
+      findsNothing,
+    );
     expect(find.text('Next up in your circle'), findsOneWidget);
   });
 
@@ -88,11 +121,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Move to a non-default tab first.
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.byKey(const Key('tab-overview')));
     await tester.pumpAndSettle();
-    expect(dotDecoration(tester, 'overview').color, accent);
+    expect(tabDecoration(tester, 'overview').color, accentBg);
 
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.byKey(const Key('tab-add')));
     await tester.pumpAndSettle();
 
     expect(find.byType(FormScreen), findsOneWidget);
@@ -101,7 +134,7 @@ void main() {
     // Closing the form returns to Overview: the tab selection did not change.
     await tester.tap(find.byKey(const Key('form-cancel')));
     await tester.pumpAndSettle();
-    expect(dotDecoration(tester, 'overview').color, accent);
+    expect(tabDecoration(tester, 'overview').color, accentBg);
     expect(find.text('A quick look at everyone'), findsOneWidget);
   });
 
@@ -127,7 +160,7 @@ void main() {
     // Go back and open the Add form.
     await tester.tap(find.byKey(const Key('profile-back')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.byKey(const Key('tab-add')));
     await tester.pumpAndSettle();
     expect(find.byType(FormScreen), findsOneWidget);
     expect(find.byKey(const Key('circle-tab-bar')), findsNothing);

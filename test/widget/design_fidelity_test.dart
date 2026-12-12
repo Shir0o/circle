@@ -100,15 +100,14 @@ void main() {
     await pumpCircle(tester, [maya]);
 
     final bar = tester.getRect(find.byKey(const Key('circle-tab-bar')));
+    final pill = tester.getRect(find.byKey(const Key('tab-pill')));
     final screenHeight =
         tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    expect(bar.height, 64 + 34);
+    expect(bar.height, 8 + 64 + 12 + 34);
     expect(bar.bottom, screenHeight);
-    // Labels sit above the home indicator.
-    expect(
-      tester.getRect(find.text('Directory')).bottom,
-      lessThan(bar.bottom - 34),
-    );
+    // The pill floats 12px above the home indicator.
+    expect(pill.height, 64);
+    expect(pill.bottom, screenHeight - 34 - 12);
   });
 
   testWidgets('Feb 29 saves with a leap birth year', (

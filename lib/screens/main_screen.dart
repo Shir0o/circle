@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/design_tokens.dart';
@@ -81,91 +79,147 @@ class _CircleTabBar extends StatelessWidget {
 
   const _CircleTabBar({required this.currentIndex, required this.onSelect});
 
-  static const _tabs = ['Directory', 'Birthdays', 'Overview', 'Add'];
+  static const _tabs = [
+    (label: 'Directory', icon: Icons.people_outline_rounded),
+    (label: 'Birthdays', icon: Icons.cake_outlined),
+    (label: 'Overview', icon: Icons.bar_chart_rounded),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
-    return ClipRect(
+    // A floating pill of tabs beside a round Add button, lifted off the
+    // bottom edge so tab content shows around it.
+    return Padding(
       key: const Key('circle-tab-bar'),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Container(
-          height: 64 + bottomInset,
-          padding: EdgeInsets.only(bottom: bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, bottomInset + 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              key: const Key('tab-pill'),
+              height: 64,
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: tokens.surface,
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(color: tokens.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? 0.45 : 0.12),
+                    blurRadius: 30,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  for (final (index, tab) in _tabs.indexed) ...[
+                    if (index > 0) const SizedBox(width: 4),
+                    _tab(tokens, index, tab.label, tab.icon),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Semantics(
+            button: true,
+            label: 'Add',
+            excludeSemantics: true,
+            onTap: () => onSelect(3),
+            child: GestureDetector(
+              key: const Key('tab-add'),
+              onTap: () => onSelect(3),
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: tokens.accent,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: dark
+                          ? Colors.black.withValues(alpha: 0.4)
+                          : tokens.accentDeep.withValues(alpha: 0.32),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  size: 30,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The active tab widens to show its label; the others show their icon.
+  Widget _tab(DesignTokens tokens, int index, String label, IconData icon) {
+    final active = index == currentIndex;
+    final color = active ? tokens.accentDeep : tokens.tabInactive;
+    final id = label.toLowerCase();
+
+    final tab = Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      // The label above names the tab, so the visual label is hidden from
+      // assistive tech to avoid a duplicate reading.
+      excludeSemantics: true,
+      onTap: () => onSelect(index),
+      child: GestureDetector(
+        key: Key('tab-$id'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onSelect(index),
+        child: AnimatedContainer(
+          key: Key('tab-bg-$id'),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          height: 48,
+          padding: EdgeInsets.symmetric(horizontal: active ? 14 : 0),
           decoration: BoxDecoration(
-            color: tokens.tabbar,
-            border: Border(top: BorderSide(color: tokens.border, width: 1)),
+            color: active ? tokens.accentBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Row(
-            children: _tabs.asMap().entries.map((entry) {
-              final index = entry.key;
-              final label = entry.value;
-              final isAdd = index == 3;
-              final active = !isAdd && index == currentIndex;
-              final color = active ? tokens.accentDeep : tokens.tabInactive;
-
-              return Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: active,
-                  label: label,
-                  // The label above names the tab, so the visual label is
-                  // hidden from assistive tech to avoid a duplicate reading.
-                  excludeSemantics: true,
-                  onTap: () => onSelect(index),
-                  child: GestureDetector(
-                    key: Key('tab-${label.toLowerCase()}'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onSelect(index),
-                    // Keep a gap between adjacent labels when enlarged text
-                    // scales them down against a narrow cell.
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            key: Key('tab-dot-${label.toLowerCase()}'),
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? tokens.accent
-                                  : Colors.transparent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          // Keep the label on one line at large text scales and
-                          // shrink it rather than overflowing the fixed bar.
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                label,
-                                maxLines: 1,
-                                softWrap: false,
-                                style: GoogleFonts.nunito(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: color,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 22, color: color),
+              if (active) ...[
+                const SizedBox(width: 8),
+                // Shrink rather than overflow at large text scales.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: GoogleFonts.nunito(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: color,
                       ),
                     ),
                   ),
                 ),
-              );
-            }).toList(),
+              ],
+            ],
           ),
         ),
       ),
     );
+
+    return active ? Expanded(child: tab) : SizedBox(width: 48, child: tab);
   }
 }
