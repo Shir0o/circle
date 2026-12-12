@@ -8,7 +8,6 @@ import 'package:circle/main.dart';
 import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
-import 'package:circle/screens/directory_screen.dart';
 import 'package:circle/screens/form_screen.dart';
 
 void main() {
@@ -54,7 +53,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('circle-tab-bar')), findsOneWidget);
-      for (final id in ['directory', 'birthdays', 'overview', 'add']) {
+      for (final id in ['directory', 'overview', 'add']) {
         expect(find.byKey(Key('tab-$id')), findsOneWidget);
       }
 
@@ -63,14 +62,12 @@ void main() {
       Finder label(String text) =>
           find.descendant(of: bar, matching: find.text(text));
       expect(label('Directory'), findsOneWidget);
-      expect(label('Birthdays'), findsNothing);
       expect(label('Overview'), findsNothing);
       expect(tabDecoration(tester, 'directory').color, accentBg);
-      expect(tabDecoration(tester, 'birthdays').color, Colors.transparent);
       expect(tabDecoration(tester, 'overview').color, Colors.transparent);
 
       // Every tab keeps its name for assistive tech, icon-only or not.
-      for (final name in ['Directory', 'Birthdays', 'Overview', 'Add']) {
+      for (final name in ['Directory', 'Overview', 'Add']) {
         expect(find.bySemanticsLabel(name), findsOneWidget);
       }
 
@@ -98,21 +95,32 @@ void main() {
     await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('tab-birthdays')));
+    await tester.tap(find.byKey(const Key('tab-overview')));
     await tester.pumpAndSettle();
 
-    expect(tabDecoration(tester, 'birthdays').color, accentBg);
+    expect(tabDecoration(tester, 'overview').color, accentBg);
     expect(tabDecoration(tester, 'directory').color, Colors.transparent);
     final bar = find.byKey(const Key('circle-tab-bar'));
     expect(
-      find.descendant(of: bar, matching: find.text('Birthdays')),
+      find.descendant(of: bar, matching: find.text('Overview')),
       findsOneWidget,
     );
     expect(
       find.descendant(of: bar, matching: find.text('Directory')),
       findsNothing,
     );
-    expect(find.text('Next up in your circle'), findsOneWidget);
+    expect(find.text('A quick look at everyone'), findsOneWidget);
+  });
+
+  testWidgets('the shell has no Birthdays tab', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('tab-birthdays')), findsNothing);
+    expect(find.bySemanticsLabel('Birthdays'), findsNothing);
   });
 
   testWidgets('tapping Add opens the form and does not change the tab', (
@@ -188,20 +196,5 @@ void main() {
     await tester.tap(find.text('Maya Chen'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('theme-toggle')), findsNothing);
-  });
-
-  testWidgets('shell wires a tab-switch mechanism to the Directory screen', (
-    WidgetTester tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-
-    await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
-    await tester.pumpAndSettle();
-
-    final directory = tester.widget<DirectoryScreen>(
-      find.byType(DirectoryScreen),
-    );
-    expect(directory.onSwitchTab, isNotNull);
   });
 }

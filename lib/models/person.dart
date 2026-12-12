@@ -81,53 +81,6 @@ class Person {
     return age;
   }
 
-  /// Days until the next birthday celebration, or null when there is no
-  /// birthday or no day is known (a day-less birthday has no countable date).
-  int? daysUntilBirthday({required DateTime referenceDate}) {
-    final month = bMonth;
-    final day = bDay;
-    if (month == null || day == null) return null;
-    final today = DateTime(
-      referenceDate.year,
-      referenceDate.month,
-      referenceDate.day,
-    );
-    var next = _birthdayInYear(today.year, month, day);
-    if (next.isBefore(today)) {
-      next = _birthdayInYear(today.year + 1, month, day);
-    }
-    return next.difference(today).inDays;
-  }
-
-  int? turnsAge({required DateTime referenceDate}) {
-    final year = bYear;
-    final month = bMonth;
-    if (year == null || month == null) return null;
-    final day = bDay;
-    final turnYear = day == null
-        // No day known: treat the birth month as the turning point.
-        ? (month >= referenceDate.month
-              ? referenceDate.year
-              : referenceDate.year + 1)
-        : ((month > referenceDate.month ||
-                  (month == referenceDate.month && day >= referenceDate.day))
-              ? referenceDate.year
-              : referenceDate.year + 1);
-    return turnYear - year;
-  }
-
-  /// The date of this person's birthday within [year], mapping Feb 29 to
-  /// Feb 28 in non-leap years so countdowns and ordering stay correct.
-  DateTime _birthdayInYear(int year, int month, int day) {
-    if (month == 2 && day == 29 && !_isLeapYear(year)) {
-      return DateTime(year, 2, 28);
-    }
-    return DateTime(year, month, day);
-  }
-
-  static bool _isLeapYear(int year) =>
-      (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-
   String subLine({required DateTime referenceDate}) {
     if (stage == LifeStage.kids) {
       final a = getAge(referenceDate: referenceDate);

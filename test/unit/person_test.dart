@@ -58,66 +58,6 @@ void main() {
       expect(person2.getAge(referenceDate: refDate), 25);
     });
 
-    test('calculate days until birthday', () {
-      final refDate = DateTime(2026, 7, 4);
-      final personToday = Person(
-        id: 1,
-        name: 'Maya',
-        stage: LifeStage.college,
-        bMonth: 7,
-        bDay: 4,
-      );
-      expect(personToday.daysUntilBirthday(referenceDate: refDate), 0);
-
-      final personTomorrow = Person(
-        id: 2,
-        name: 'Sofia',
-        stage: LifeStage.kids,
-        bMonth: 7,
-        bDay: 5,
-      );
-      expect(personTomorrow.daysUntilBirthday(referenceDate: refDate), 1);
-    });
-
-    group('Feb 29 leap-year handling', () {
-      final leap = Person(
-        id: 1,
-        name: 'Leap',
-        stage: LifeStage.working,
-        bMonth: 2,
-        bDay: 29,
-        bYear: 2000,
-      );
-
-      test('counts down to Feb 28 in a non-leap year', () {
-        // 2023 is not a leap year: the next celebration is Feb 28.
-        expect(leap.daysUntilBirthday(referenceDate: DateTime(2023, 2, 27)), 1);
-        expect(leap.daysUntilBirthday(referenceDate: DateTime(2023, 2, 28)), 0);
-      });
-
-      test('counts down to Feb 29 in a leap year', () {
-        // 2024 is a leap year: Feb 29 exists.
-        expect(leap.daysUntilBirthday(referenceDate: DateTime(2024, 2, 28)), 1);
-        expect(leap.daysUntilBirthday(referenceDate: DateTime(2024, 2, 29)), 0);
-      });
-
-      test('orders a Feb 29 birthday correctly in a non-leap year', () {
-        final feb28 = Person(
-          id: 2,
-          name: 'Feb28',
-          stage: LifeStage.working,
-          bMonth: 2,
-          bDay: 28,
-        );
-        // Reference Feb 27, 2023: both celebrate on Feb 28 (leap maps to Feb 28).
-        expect(
-          feb28.daysUntilBirthday(referenceDate: DateTime(2023, 2, 27)),
-          1,
-        );
-        expect(leap.daysUntilBirthday(referenceDate: DateTime(2023, 2, 27)), 1);
-      });
-    });
-
     test('subLine formatting per life stage', () {
       final refDate = DateTime(2026, 7, 4);
       final collegePerson = Person(
@@ -262,8 +202,6 @@ void main() {
       expect(noBirthday.hasBirthday, isFalse);
       expect(noBirthday.birthdayLabel, isNull);
       expect(noBirthday.getAge(referenceDate: refDate), isNull);
-      expect(noBirthday.daysUntilBirthday(referenceDate: refDate), isNull);
-      expect(noBirthday.turnsAge(referenceDate: refDate), isNull);
     });
 
     test('round-trips null birthday fields through JSON', () {
@@ -294,9 +232,8 @@ void main() {
       bYear: 1990,
     );
 
-    test('has a birthday but no countable day', () {
+    test('has a birthday', () {
       expect(dayLess.hasBirthday, isTrue);
-      expect(dayLess.daysUntilBirthday(referenceDate: refDate), isNull);
     });
 
     test('derives age from the month when the day is unknown', () {
@@ -311,10 +248,6 @@ void main() {
         bYear: 1990,
       );
       expect(passed.getAge(referenceDate: refDate), 36);
-    });
-
-    test('computes the age being turned this year', () {
-      expect(dayLess.turnsAge(referenceDate: refDate), 36);
     });
 
     test('round-trips a day-less birthday through JSON', () {

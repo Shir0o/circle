@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/design_tokens.dart';
 import 'directory_screen.dart';
-import 'birthdays_screen.dart';
 import 'overview_screen.dart';
 import 'form_screen.dart';
 
@@ -21,7 +20,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _handleTab(int index) {
-    if (index == 3) {
+    if (index == 2) {
       _openAdd();
     } else {
       _switchTab(index);
@@ -51,11 +50,7 @@ class _MainScreenState extends State<MainScreen> {
                 removeTop: true,
                 child: IndexedStack(
                   index: _currentIndex,
-                  children: [
-                    DirectoryScreen(onSwitchTab: _switchTab),
-                    const BirthdaysScreen(),
-                    const OverviewScreen(),
-                  ],
+                  children: const [DirectoryScreen(), OverviewScreen()],
                 ),
               ),
             ),
@@ -78,7 +73,6 @@ class _CircleTabBar extends StatelessWidget {
 
   static const _tabs = [
     (label: 'Directory', icon: Icons.people_outline_rounded),
-    (label: 'Birthdays', icon: Icons.cake_outlined),
     (label: 'Overview', icon: Icons.bar_chart_rounded),
   ];
 
@@ -127,10 +121,10 @@ class _CircleTabBar extends StatelessWidget {
             button: true,
             label: 'Add',
             excludeSemantics: true,
-            onTap: () => onSelect(3),
+            onTap: () => onSelect(2),
             child: GestureDetector(
               key: const Key('tab-add'),
-              onTap: () => onSelect(3),
+              onTap: () => onSelect(2),
               child: Container(
                 width: 64,
                 height: 64,

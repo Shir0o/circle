@@ -99,22 +99,66 @@ void main() {
     expect(find.text('1 of 2 people'), findsOneWidget);
   });
 
-  testWidgets('tapping the next-birthday hint lands on the Birthdays tab', (
+  testWidgets('Recent sort lists the newest-added person first', (
     WidgetTester tester,
   ) async {
     await pumpCircle(
       tester,
       people: [
-        person(id: 1, name: 'Maya Chen', stage: LifeStage.college, bMonth: 3),
+        person(id: 1712000000000, name: 'Abby Older'),
+        person(id: 1765000000000, name: 'Zed Newest'),
+        person(id: 1740000000000, name: 'Mo Middle'),
       ],
     );
 
-    expect(find.text('Next up in your circle'), findsNothing);
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
 
-    await tester.tap(find.byKey(const Key('next-birthday-hint')));
+    // A–Z by default.
+    expect(top('Abby Older'), lessThan(top('Mo Middle')));
+    expect(top('Mo Middle'), lessThan(top('Zed Newest')));
+
+    await tester.tap(find.byKey(const Key('sort-recent')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Next up in your circle'), findsOneWidget);
+    expect(top('Zed Newest'), lessThan(top('Mo Middle')));
+    expect(top('Mo Middle'), lessThan(top('Abby Older')));
+    expect(find.text('3 of 3 people'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('sort-name')));
+    await tester.pumpAndSettle();
+    expect(top('Abby Older'), lessThan(top('Zed Newest')));
+  });
+
+  testWidgets('a card with no location or birthday has no blank meta line', (
+    WidgetTester tester,
+  ) async {
+    await pumpCircle(
+      tester,
+      people: [Person(id: 1, name: 'Ben Okafor', stage: LifeStage.teens)],
+    );
+
+    final card = find.ancestor(
+      of: find.text('Ben Okafor'),
+      matching: find.byType(InkWell),
+    );
+    final texts = tester
+        .widgetList<Text>(
+          find.descendant(of: card, matching: find.byType(Text)),
+        )
+        .map((t) => t.data);
+    expect(texts, isNot(contains('')));
+  });
+
+  testWidgets('the sort toggle names its options for assistive tech', (
+    WidgetTester tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpCircle(tester, people: [person(id: 1, name: 'Maya Chen')]);
+
+    expect(find.bySemanticsLabel('Sort by name'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sort by recently added'), findsOneWidget);
+    expect(find.byKey(const Key('next-birthday-hint')), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('chips show dimmed counts and a dot only when inactive', (

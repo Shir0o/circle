@@ -8,6 +8,9 @@ import '../models/overview_stats.dart';
 import '../models/person.dart';
 import '../services/circle_mcp.dart';
 
+/// How the Directory orders people: alphabetically, or newest-added first.
+enum PeopleSort { name, recent }
+
 class PeopleProvider extends ChangeNotifier {
   static const String _storageKey = 'circle_people_v1';
   static const String _backupKey = 'circle_people_v1_backup';
@@ -18,12 +21,14 @@ class PeopleProvider extends ChangeNotifier {
   List<Person> _people = [];
   String _searchQuery = '';
   String _stageFilter = 'all';
+  PeopleSort _sort = PeopleSort.name;
   Person? _selectedPerson;
   bool _isInitialized = false;
 
   List<Person> get people => _people;
   String get searchQuery => _searchQuery;
   String get stageFilter => _stageFilter;
+  PeopleSort get sort => _sort;
   Person? get selectedPerson => _selectedPerson;
   bool get isInitialized => _isInitialized;
   DateTime get today => _clock.today;
@@ -76,6 +81,11 @@ class PeopleProvider extends ChangeNotifier {
 
   void setStageFilter(String filter) {
     _stageFilter = filter;
+    notifyListeners();
+  }
+
+  void setSort(PeopleSort sort) {
+    _sort = sort;
     notifyListeners();
   }
 
@@ -212,7 +222,13 @@ class PeopleProvider extends ChangeNotifier {
       return matchesStage && matchesQuery;
     }).toList();
 
-    list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    if (_sort == PeopleSort.recent) {
+      // Ids only grow: the form stamps the creation time and MCP adds take
+      // the next id above the highest, so the largest id is the newest.
+      list.sort((a, b) => b.id.compareTo(a.id));
+    } else {
+      list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    }
     return list;
   }
 
@@ -222,66 +238,6 @@ class PeopleProvider extends ChangeNotifier {
       counts[stage.serialized] = _people.where((p) => p.stage == stage).length;
     }
     return counts;
-  }
-
-  String get nextBirthdayBannerText {
-    final today = _clock.today;
-    // Only day-bearing birthdays can be counted down; a day-less birthday has
-    // no specific date to count to.
-    final dated = _people
-        .map((p) => MapEntry(p, p.daysUntilBirthday(referenceDate: today)))
-        .where((e) => e.value != null)
-        .toList();
-    if (dated.isEmpty) return 'No birthdays yet';
-
-    dated.sort((a, b) => a.value!.compareTo(b.value!));
-    final person = dated.first.key;
-    final days = dated.first.value!;
-
-    final turns = person.turnsAge(referenceDate: today);
-    final firstName = person.name.split(' ').first;
-    final turnsStr = turns != null ? ' turns $turns' : '';
-
-    if (days == 0) {
-      return '$firstName$turnsStr today! 🎉';
-    } else if (days == 1) {
-      return '$firstName$turnsStr tomorrow';
-    } else {
-      return '$firstName$turnsStr in $days days';
-    }
-  }
-
-  /// Every person with a birthday, ordered by how soon it arrives. A day-less
-  /// birthday is ordered at the start of its birth month; its value is null
-  /// because there is no countable day, and callers should render it without a
-  /// day countdown.
-  List<MapEntry<Person, int?>> get upcomingBirthdays {
-    final today = _clock.today;
-    final list = _people.where((p) => p.hasBirthday).toList()
-      ..sort((a, b) {
-        final bySoon = _birthdaySortKey(
-          a,
-          today,
-        ).compareTo(_birthdaySortKey(b, today));
-        return bySoon != 0
-            ? bySoon
-            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
-    return [
-      for (final p in list)
-        MapEntry(p, p.daysUntilBirthday(referenceDate: today)),
-    ];
-  }
-
-  /// Ordering key in days: the birthday itself when a day is known, otherwise
-  /// the first of the birth month.
-  int _birthdaySortKey(Person p, DateTime today) {
-    final days = p.daysUntilBirthday(referenceDate: today);
-    if (days != null) return days;
-    final start = DateTime(today.year, today.month, today.day);
-    var first = DateTime(today.year, p.bMonth!, 1);
-    if (first.isBefore(start)) first = DateTime(today.year + 1, p.bMonth!, 1);
-    return first.difference(start).inDays;
   }
 
   OverviewStats get overviewStats =>

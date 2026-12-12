@@ -88,7 +88,7 @@ void main() {
   });
 
   group('PeopleProvider date logic uses the injected clock', () {
-    test('next birthday banner, ordering and birthdays-this-month', () async {
+    test('birthdays-this-month uses the injected clock', () async {
       final stored = [
         person(id: 1, name: 'Maya Chen', bMonth: 7, bDay: 4, bYear: 2000),
         person(id: 2, name: 'Sofia Reyes', bMonth: 7, bDay: 5, bYear: 2016),
@@ -101,44 +101,20 @@ void main() {
       final provider = PeopleProvider(prefs: prefs, clock: clock);
       await provider.init();
 
-      // Jul 4 2026: Maya's birthday is today, she turns 26.
-      expect(provider.nextBirthdayBannerText, 'Maya turns 26 today! 🎉');
-      // Ordering: Maya (0), Sofia (1), Diego (later).
-      expect(provider.upcomingBirthdays.map((e) => e.key.name).toList(), [
-        'Maya Chen',
-        'Sofia Reyes',
-        'Diego Morales',
-      ]);
       // July has two birthdays (Maya and Sofia).
       expect(provider.overviewStats.birthdaysThisMonth, 2);
       expect(provider.overviewStats.total, 3);
     });
 
-    test('day-less birthdays list at the start of their month but are excluded '
-        'from the banner', () async {
+    test('people without a birthday are not counted this month', () async {
       final stored = [
-        Person(
-          id: 1,
-          name: 'Late August',
-          stage: LifeStage.working,
-          bMonth: 8,
-          bDay: 20,
-          bYear: 2000,
-        ),
+        Person(id: 1, name: 'No Birthday', stage: LifeStage.working),
         Person(
           id: 2,
           name: 'Day Less',
           stage: LifeStage.working,
           bMonth: 8,
           bYear: 1990,
-        ),
-        Person(
-          id: 3,
-          name: 'Mid July',
-          stage: LifeStage.working,
-          bMonth: 7,
-          bDay: 20,
-          bYear: 2001,
         ),
       ];
       SharedPreferences.setMockInitialValues({
@@ -148,50 +124,9 @@ void main() {
       final provider = PeopleProvider(prefs: prefs, clock: clock);
       await provider.init();
 
-      // The nearest day-bearing birthday drives the banner, ignoring the
-      // day-less August entry even though July 20 is closer than August 20.
-      expect(provider.nextBirthdayBannerText, 'Mid turns 25 in 16 days');
-      expect(provider.upcomingBirthdays.map((e) => e.key.name).toList(), [
-        'Mid July',
-        'Day Less',
-        'Late August',
-      ]);
-      final dayLess = provider.upcomingBirthdays.firstWhere(
-        (e) => e.key.name == 'Day Less',
-      );
-      expect(dayLess.value, isNull);
+      expect(provider.overviewStats.total, 2);
+      expect(provider.overviewStats.birthdaysThisMonth, 0);
     });
-
-    test(
-      'people without a birthday are excluded from the list and the banner',
-      () async {
-        final stored = [
-          Person(id: 1, name: 'No Birthday', stage: LifeStage.working),
-          Person(
-            id: 2,
-            name: 'Day Less',
-            stage: LifeStage.working,
-            bMonth: 8,
-            bYear: 1990,
-          ),
-        ];
-        SharedPreferences.setMockInitialValues({
-          'circle_people_v1': jsonEncode(
-            stored.map((p) => p.toJson()).toList(),
-          ),
-        });
-        final prefs = await SharedPreferences.getInstance();
-        final provider = PeopleProvider(prefs: prefs, clock: clock);
-        await provider.init();
-
-        expect(provider.upcomingBirthdays.map((e) => e.key.name).toList(), [
-          'Day Less',
-        ]);
-        expect(provider.nextBirthdayBannerText, 'No birthdays yet');
-        expect(provider.overviewStats.total, 2);
-        expect(provider.overviewStats.birthdaysThisMonth, 0);
-      },
-    );
 
     test('birthdays-this-month includes day-less birthdays by month', () async {
       final stored = [
@@ -267,6 +202,42 @@ void main() {
         'charlie',
       ]);
     });
+
+    test('recent puts the newest-added first and keeps filters', () async {
+      SharedPreferences.setMockInitialValues({
+        'circle_people_v1': jsonEncode([
+          person(id: 1712000000000, name: 'Older').toJson(),
+          person(id: 1765000000000, name: 'Newest').toJson(),
+          person(id: 1740000000000, name: 'Middle').toJson(),
+          Person(
+            id: 1750000000000,
+            name: 'Kid',
+            stage: LifeStage.kids,
+          ).toJson(),
+        ]),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+
+      expect(provider.sort, PeopleSort.name);
+      provider.setSort(PeopleSort.recent);
+      expect(provider.sort, PeopleSort.recent);
+      expect(provider.filteredPeople.map((p) => p.name).toList(), [
+        'Newest',
+        'Kid',
+        'Middle',
+        'Older',
+      ]);
+
+      provider.setStageFilter('child');
+      expect(provider.filteredPeople.map((p) => p.name).toList(), ['Kid']);
+
+      // A person added after the others sorts to the top.
+      provider.setStageFilter('all');
+      await provider.savePerson(person(id: 1766000000000, name: 'Just Added'));
+      expect(provider.filteredPeople.first.name, 'Just Added');
+    });
   });
 
   group('PeopleProvider restore', () {
@@ -319,7 +290,12 @@ void main() {
           op: 'add',
           person: {'name': 'Dana Kim', 'stage': 'teen', 'bMonth': 4, 'bDay': 2},
         ),
-        CircleMcpChange(id: 'b', op: 'update', personId: 2, changes: {'occupation': 'Principal'}),
+        CircleMcpChange(
+          id: 'b',
+          op: 'update',
+          personId: 2,
+          changes: {'occupation': 'Principal'},
+        ),
         CircleMcpChange(id: 'c', op: 'delete', personId: 1),
       ]);
 
@@ -337,7 +313,12 @@ void main() {
       await provider.init();
 
       final result = await provider.applyMcpChanges(const [
-        CircleMcpChange(id: 'missing', op: 'update', personId: 99, changes: {'notes': 'x'}),
+        CircleMcpChange(
+          id: 'missing',
+          op: 'update',
+          personId: 99,
+          changes: {'notes': 'x'},
+        ),
         CircleMcpChange(id: 'nameless', op: 'add', person: {'name': ' '}),
         CircleMcpChange(id: 'unknown', op: 'wat'),
       ]);
