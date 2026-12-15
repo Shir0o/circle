@@ -58,6 +58,12 @@ void main() {
       expect(person2.getAge(referenceDate: refDate), 25);
     });
 
+    test('age-only birth year advances with calendar year', () {
+      final person = Person(id: 1, name: 'Sofia', stage: LifeStage.kids, bYear: 2021);
+      expect(person.getAge(referenceDate: DateTime(2026, 7, 4)), 5);
+      expect(person.getAge(referenceDate: DateTime(2030, 1, 1)), 9);
+    });
+
     test('subLine formatting per life stage', () {
       final refDate = DateTime(2026, 7, 4);
       final collegePerson = Person(

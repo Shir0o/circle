@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -197,6 +199,36 @@ void main() {
     await tester.tap(find.byKey(const Key('stage-segment-child')));
     await tester.pumpAndSettle();
     expect(avatar(tester).backgroundColor, LifeStage.kids.avatarBg);
+  });
+
+  testWidgets('age field derives a birth year and pre-fills current age', (
+    WidgetTester tester,
+  ) async {
+    await pumpForm(tester);
+    await tester.enterText(find.byKey(const Key('field-name')), 'Sofia');
+    await tester.tap(find.byKey(const Key('stage-segment-child')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('field-age')), '5');
+    await tester.tap(find.byKey(const Key('form-save')));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('circle_people_v1')!) as List;
+    expect((saved.single as Map)['bYear'], 2021);
+    expect((saved.single as Map)['bMonth'], isNull);
+
+    final person = Person(
+      id: 2,
+      name: 'Sofia',
+      stage: LifeStage.kids,
+      bYear: 2021,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpForm(tester, person: person);
+    final ageField = tester.widget<TextFormField>(
+      find.byKey(const Key('field-age')),
+    );
+    expect(ageField.controller?.text, '5');
   });
 
   testWidgets('stage-specific fields switch with the selected stage', (
