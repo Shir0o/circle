@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.2](https://github.com/Shir0o/circle/compare/v1.8.1...v1.8.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **privacy:** enforce HTTPS MCP, bundle fonts, harden CORS ([#81](https://github.com/Shir0o/circle/issues/81)) ([b85a053](https://github.com/Shir0o/circle/commit/b85a05329412ed44c6ab961c78657c98188a79ad))
+
 ## [1.8.1](https://github.com/Shir0o/circle/compare/v1.8.0...v1.8.1) (2026-12-15)
 
 
