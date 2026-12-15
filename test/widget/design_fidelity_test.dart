@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:circle/main.dart';
@@ -36,6 +37,8 @@ void main() {
     SharedPreferences.setMockInitialValues(stored(people));
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
+    await tester.pumpAndSettle();
+    await tester.runAsync(GoogleFonts.pendingFonts);
     await tester.pumpAndSettle();
   }
 

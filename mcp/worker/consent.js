@@ -15,7 +15,15 @@ export async function handleConsent(request, env) {
     return form(authRequest, consent, null);
   }
   if (request.method !== 'POST') {
-    return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, POST' } });
+    return new Response('Method not allowed', {
+      status: 405,
+      headers: {
+        allow: 'GET, POST',
+        'x-frame-options': 'DENY',
+        'content-security-policy': "frame-ancestors 'none'",
+        'cache-control': 'no-store',
+      },
+    });
   }
 
   const body = await request.formData();
@@ -62,6 +70,9 @@ function form(authRequest, consent, error, status = 200) {
   const client = hostnameOf(authRequest.redirectUri);
   const headers = new Headers(consent.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
+  headers.set('x-frame-options', 'DENY');
+  headers.set('content-security-policy', "frame-ancestors 'none'");
+  headers.set('cache-control', 'no-store');
   return new Response(page(client, consent.handle, error), { status, headers });
 }
 
