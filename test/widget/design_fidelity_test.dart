@@ -8,6 +8,7 @@ import 'package:circle/main.dart';
 import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
+import 'package:circle/theme/design_tokens.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -137,5 +138,64 @@ void main() {
     expect(find.text('Invalid day for this month'), findsNothing);
     expect(find.text('Leap Baby'), findsOneWidget);
     expect(find.text('Feb 29, 2024'), findsOneWidget);
+  });
+
+  testWidgets('dark mode stage badges use translucent dark pill colours', (
+    WidgetTester tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    final college = LifeStage.college;
+    final darkBg = college.pillBg(Brightness.dark);
+    final darkText = college.pillText(Brightness.dark);
+    expect(darkBg, isNot(college.bg));
+
+    await pumpCircle(tester, [maya]);
+
+    // DirectoryScreen stage badge.
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).color == darkBg,
+      ),
+      findsOneWidget,
+    );
+    final badgeText = tester.widget<Text>(
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).color == darkBg,
+        ),
+        matching: find.text(college.label),
+      ),
+    );
+    expect(badgeText.style!.color, darkText);
+
+    // FormScreen selected stage pill.
+    await tester.tap(find.byKey(const Key('tab-add')));
+    await tester.pumpAndSettle();
+
+    final pill = tester.widget<AnimatedContainer>(
+      find.descendant(
+        of: find.byKey(const Key('stage-segment-college')),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    final decoration = pill.decoration! as BoxDecoration;
+    expect(decoration.color, darkBg);
+    expect((decoration.border! as Border).top.color, college.avatarBg);
+
+    final label = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('stage-segment-college')),
+        matching: find.text(college.label),
+      ),
+    );
+    expect(label.style!.color, darkText);
   });
 }

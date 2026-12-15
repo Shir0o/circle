@@ -490,6 +490,7 @@ class _PersonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final brightness = Theme.of(context).brightness;
     final meta = person.stage;
     final sub = person.subLine(referenceDate: provider.today);
     final metaLine = [
@@ -553,7 +554,7 @@ class _PersonCard extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: meta.bg,
+                            color: meta.pillBg(brightness),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Row(
@@ -571,7 +572,7 @@ class _PersonCard extends StatelessWidget {
                               Text(
                                 meta.label,
                                 style: GoogleFonts.nunito(
-                                  color: meta.color,
+                                  color: meta.pillText(brightness),
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
                                 ),

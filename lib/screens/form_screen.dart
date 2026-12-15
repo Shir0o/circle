@@ -83,7 +83,10 @@ class _FormScreenState extends State<FormScreen> {
     final p = widget.person;
     if (p != null && p.bMonth == null && p.bYear != null) {
       final age = p.getAge(
-        referenceDate: Provider.of<PeopleProvider>(context, listen: false).today,
+        referenceDate: Provider.of<PeopleProvider>(
+          context,
+          listen: false,
+        ).today,
       );
       if (age != null) _ageController.text = age.toString();
     }
@@ -277,7 +280,8 @@ class _FormScreenState extends State<FormScreen> {
                       const SizedBox(height: 8),
                       if (_birthdayExpanded)
                         _birthdayEditor(tokens)
-                      else ..._ageOrBirthday(tokens),
+                      else
+                        ..._ageOrBirthday(tokens),
                       const SizedBox(height: 18),
                       ..._stageSpecificFields(tokens),
                       const SizedBox(height: 18),
@@ -657,6 +661,7 @@ class _FormScreenState extends State<FormScreen> {
 
   Widget _stagePill(DesignTokens tokens, LifeStage stage) {
     final isActive = _stage == stage;
+    final brightness = Theme.of(context).brightness;
     return InkWell(
       key: Key('stage-segment-${stage.serialized}'),
       onTap: () => setState(() => _stage = stage),
@@ -668,8 +673,9 @@ class _FormScreenState extends State<FormScreen> {
         decoration: BoxDecoration(
           // A tinted fill with the stage's dark text keeps every
           // selected segment above 4.5:1; white on the saturated
-          // avatar colour tops out near 4.4:1 (college).
-          color: isActive ? stage.bg : tokens.surface,
+          // avatar colour tops out near 4.4:1 (college). Dark mode
+          // pairs the translucent tint with light stage text.
+          color: isActive ? stage.pillBg(brightness) : tokens.surface,
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
             color: isActive ? stage.avatarBg : tokens.chipBorder,
@@ -683,7 +689,11 @@ class _FormScreenState extends State<FormScreen> {
             style: GoogleFonts.nunito(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: isActive ? stage.avatarColor : tokens.chipText,
+              color: isActive
+                  ? (brightness == Brightness.dark
+                        ? stage.pillText(brightness)
+                        : stage.avatarColor)
+                  : tokens.chipText,
             ),
           ),
         ),
