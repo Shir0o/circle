@@ -28,6 +28,7 @@ class _FormScreenState extends State<FormScreen> {
   bool _hasDay = false;
   late TextEditingController _bDayController;
   late TextEditingController _bYearController;
+  late TextEditingController _ageController;
   late TextEditingController _yearController;
   late TextEditingController _majorController;
   late TextEditingController _schoolController;
@@ -53,6 +54,7 @@ class _FormScreenState extends State<FormScreen> {
     _hasDay = p?.bDay != null;
     _bDayController = TextEditingController(text: p?.bDay?.toString() ?? '');
     _bYearController = TextEditingController(text: p?.bYear?.toString() ?? '');
+    _ageController = TextEditingController();
     _yearController = TextEditingController(text: p?.year ?? '');
     _majorController = TextEditingController(text: p?.major ?? '');
     _schoolController = TextEditingController(text: p?.school ?? '');
@@ -69,6 +71,22 @@ class _FormScreenState extends State<FormScreen> {
     _notesController = TextEditingController(text: p?.notes ?? '');
 
     _nameController.addListener(_onNameChanged);
+  }
+
+  bool _agePrefilled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_agePrefilled) return;
+    _agePrefilled = true;
+    final p = widget.person;
+    if (p != null && p.bMonth == null && p.bYear != null) {
+      final age = p.getAge(
+        referenceDate: Provider.of<PeopleProvider>(context, listen: false).today,
+      );
+      if (age != null) _ageController.text = age.toString();
+    }
   }
 
   void _onNameChanged() {
@@ -101,6 +119,7 @@ class _FormScreenState extends State<FormScreen> {
     _nameController.dispose();
     _bDayController.dispose();
     _bYearController.dispose();
+    _ageController.dispose();
     _yearController.dispose();
     _majorController.dispose();
     _schoolController.dispose();
@@ -139,6 +158,12 @@ class _FormScreenState extends State<FormScreen> {
       bMonth = _bMonth;
       bYear = int.tryParse(_bYearController.text.trim());
       bDay = _hasDay ? int.tryParse(_bDayController.text.trim()) : null;
+    } else {
+      final age = int.tryParse(_ageController.text.trim());
+      if (age != null) {
+        final today = Provider.of<PeopleProvider>(context, listen: false).today;
+        bYear = today.year - age;
+      }
     }
 
     final interests = _interestsController.text
@@ -252,8 +277,7 @@ class _FormScreenState extends State<FormScreen> {
                       const SizedBox(height: 8),
                       if (_birthdayExpanded)
                         _birthdayEditor(tokens)
-                      else
-                        _addBirthdayButton(tokens),
+                      else ..._ageOrBirthday(tokens),
                       const SizedBox(height: 18),
                       ..._stageSpecificFields(tokens),
                       const SizedBox(height: 18),
@@ -863,6 +887,31 @@ class _FormScreenState extends State<FormScreen> {
 
   static bool _isLeapYear(int year) =>
       (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+
+  List<Widget> _ageOrBirthday(DesignTokens tokens) {
+    return [
+      _addBirthdayButton(tokens),
+      const SizedBox(height: 14),
+      _microLabel(tokens, 'Years old'),
+      const SizedBox(height: 8),
+      _field(
+        key: const Key('field-age'),
+        controller: _ageController,
+        hint: 'Age in years',
+        keyboardType: TextInputType.number,
+        validator: _validateAge,
+      ),
+    ];
+  }
+
+  String? _validateAge(String? val) {
+    final text = val?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final age = int.tryParse(text);
+    if (age == null) return 'Age must be a number';
+    if (age < 0 || age > 150) return 'Enter an age from 0 to 150';
+    return null;
+  }
 
   List<Widget> _stageSpecificFields(DesignTokens tokens) {
     switch (_stage) {

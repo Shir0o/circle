@@ -67,8 +67,11 @@ class Person {
 
   int? getAge({required DateTime referenceDate}) {
     final year = bYear;
+    if (year == null) return null;
     final month = bMonth;
-    if (year == null || month == null) return null;
+    // Age-only people store an estimated birth year; they turn a year older
+    // every calendar year because no birthday month/day is known.
+    if (month == null) return referenceDate.year - year;
     var age = referenceDate.year - year;
     final day = bDay;
     if (day == null) {
