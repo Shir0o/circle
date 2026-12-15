@@ -119,7 +119,9 @@ extension DesignTokensContext on BuildContext {
       : DesignTokens.light;
 }
 
-/// Stage colours from the design. They are identical in light and dark.
+/// Stage colours from the design. The [bg] and [color] getters are the
+/// light-mode pastel surface and ink; [pillBg] and [pillText] select the
+/// appropriate surface and text for the active brightness.
 extension StageColors on LifeStage {
   Color get bg => switch (this) {
     LifeStage.kids => const Color(0xFFFEF1CF),
@@ -134,6 +136,29 @@ extension StageColors on LifeStage {
     LifeStage.college => const Color(0xFF5B3EDA),
     LifeStage.working => const Color(0xFF0B7A56),
   };
+
+  /// Translucent tinted pill surface for the given brightness. Dark mode uses
+  /// translucent tints over the dark card surface, matching the tag pattern.
+  Color pillBg(Brightness brightness) {
+    if (brightness == Brightness.light) return bg;
+    return switch (this) {
+      LifeStage.kids => const Color(0x26F5B700),
+      LifeStage.teens => const Color(0x29FF5D8F),
+      LifeStage.college => const Color(0x2E7C5CFC),
+      LifeStage.working => const Color(0x2612B981),
+    };
+  }
+
+  /// High-contrast pill label colour for the given brightness.
+  Color pillText(Brightness brightness) {
+    if (brightness == Brightness.light) return color;
+    return switch (this) {
+      LifeStage.kids => const Color(0xFFF0C24A),
+      LifeStage.teens => const Color(0xFFFF8DB2),
+      LifeStage.college => const Color(0xFFB5A3FF),
+      LifeStage.working => const Color(0xFF43CE9E),
+    };
+  }
 
   Color get avatarBg => switch (this) {
     LifeStage.kids => const Color(0xFFF5B700),

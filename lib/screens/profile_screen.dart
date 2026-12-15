@@ -236,6 +236,7 @@ class ProfileScreen extends StatelessWidget {
     LifeStage meta,
     int? age,
   ) {
+    final brightness = Theme.of(context).brightness;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -266,7 +267,7 @@ class ProfileScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
-            color: meta.bg,
+            color: meta.pillBg(brightness),
             borderRadius: BorderRadius.circular(999),
           ),
           child: Row(
@@ -287,7 +288,7 @@ class ProfileScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.nunito(
-                    color: meta.color,
+                    color: meta.pillText(brightness),
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
