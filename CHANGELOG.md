@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/Shir0o/circle/compare/v1.8.0...v1.8.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ui:** theme stage pills for dark mode ([#79](https://github.com/Shir0o/circle/issues/79)) ([1339bb4](https://github.com/Shir0o/circle/commit/1339bb436bdfb0ec9b840a9c238c04d5810344e8))
+
 ## [1.8.0](https://github.com/Shir0o/circle/compare/v1.7.0...v1.8.0) (2026-12-15)
 
 
