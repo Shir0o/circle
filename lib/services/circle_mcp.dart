@@ -116,7 +116,7 @@ class CircleMcpPublisher {
     }
     final base = normalizeBaseUrl(settings.url);
     final uri = Uri.tryParse('$base$path');
-    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
+    if (uri == null || uri.scheme != 'https') {
       throw const FormatException('The MCP URL must start with https://');
     }
     return uri;
