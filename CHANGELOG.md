@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/Shir0o/circle/compare/v1.7.0...v1.8.0) (2026-12-15)
+
+
+### Features
+
+* add a years-old field that derives birth year ([#77](https://github.com/Shir0o/circle/issues/77)) ([fa3ab43](https://github.com/Shir0o/circle/commit/fa3ab4392ecf84f1b384fefdd57df8faf73638f7))
+
 ## [1.7.0](https://github.com/Shir0o/circle/compare/v1.6.1...v1.7.0) (2026-12-12)
 
 
