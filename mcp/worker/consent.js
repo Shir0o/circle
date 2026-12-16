@@ -4,9 +4,15 @@
 //      consent handle (cookie + one-time handle, no CSRF token of our own).
 // POST /authorize compares the password digest, then issues the authorization
 //      code for the single owner account.
+//
+// Both are rate limited per IP (rate_limit.js) before any other work.
 import { RESOURCE_NAME } from './config.js';
+import { limitAuthorize } from './rate_limit.js';
 
 export async function handleConsent(request, env) {
+  const limited = await limitAuthorize(request, env);
+  if (limited) return limited;
+
   const helpers = env.OAUTH_PROVIDER;
 
   if (request.method === 'GET') {

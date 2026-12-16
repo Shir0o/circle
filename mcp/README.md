@@ -18,6 +18,9 @@ Circle app  --POST /sync (Bearer CIRCLE_SYNC_TOKEN)-->  Cloudflare KV snapshot
 - **MCP publishing** is opt-in in Circle → Settings → *AI apps (MCP)*.
 - The OAuth consent password (`MCP_ACCESS_PASSWORD`) is only for connecting an
   MCP client. It is not the sync token and is never stored in the app.
+  `/authorize` is rate limited per IP (10 password attempts and 30 form loads
+  per 15 minutes, counted in `OAUTH_KV`); over the limit it answers `429` with
+  `Retry-After`.
 - **Writes are reviewed**: MCP tools append to a queue; Circle only changes after
   the person taps Apply AI changes.
 

@@ -90,6 +90,10 @@ lib/
 
 ---
 
+## 🔒 Privacy
+
+Circle keeps your people on your device, with no accounts or analytics. See [PRIVACY.md](PRIVACY.md) for what is stored, what AI apps (MCP) publishing sends, and how to delete it.
+
 ## 🤝 Contributing
 
 Contributions are welcome! Please review [CONTRIBUTING.md](CONTRIBUTING.md) for details on code standards and submitting pull requests.
