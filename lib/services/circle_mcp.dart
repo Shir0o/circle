@@ -258,8 +258,9 @@ class CircleMcpPublisher {
   String? _message(http.Response response) {
     try {
       final decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded['error'] is String)
+      if (decoded is Map && decoded['error'] is String) {
         return decoded['error'] as String;
+      }
     } catch (_) {
       // The status is enough when the Worker's body is not JSON.
     }
