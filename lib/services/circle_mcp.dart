@@ -1,12 +1,21 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/person.dart';
 
-const String defaultCircleMcpUrl =
-    'https://circle-mcp.yilongwang05.workers.dev';
+/// The MCP server URL to prefill, injected at build time with
+/// `--dart-define=CIRCLE_MCP_URL=https://...` so it stays out of this public
+/// repo. Empty when not defined: the app then publishes nowhere until a URL is
+/// entered in Settings.
+const String defaultCircleMcpUrl = String.fromEnvironment('CIRCLE_MCP_URL');
+
+/// Placeholder shown in the empty URL field when no default is built in.
+const String circleMcpUrlHint = defaultCircleMcpUrl == ''
+    ? 'https://circle-mcp.<subdomain>.workers.dev'
+    : defaultCircleMcpUrl;
 
 class CircleMcpSettings {
   const CircleMcpSettings({required this.url, required this.token});
@@ -26,10 +35,14 @@ class CircleMcpStore {
 
   static Future<CircleMcpSettings> read() async {
     final prefs = await SharedPreferences.getInstance();
-    return CircleMcpSettings(
-      url: prefs.getString(_urlKey) ?? defaultCircleMcpUrl,
-      token: prefs.getString(_tokenKey) ?? '',
-    );
+    final url = prefs.getString(_urlKey) ?? defaultCircleMcpUrl;
+    if (url.trim().isEmpty) {
+      debugPrint(
+        'Circle MCP: no server URL (no CIRCLE_MCP_URL build define and none '
+        'saved); publishing is off until one is entered in Settings.',
+      );
+    }
+    return CircleMcpSettings(url: url, token: prefs.getString(_tokenKey) ?? '');
   }
 
   static Future<void> write({
