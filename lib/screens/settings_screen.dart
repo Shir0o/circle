@@ -7,6 +7,7 @@ import '../providers/people_provider.dart';
 import '../services/circle_backup.dart';
 import '../services/circle_mcp.dart';
 import '../theme/design_tokens.dart';
+import 'privacy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -57,11 +58,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _backup() async {
     if (_busy) return;
+    final passphrase = await _askPassphrase(
+      title: 'Encrypt this backup',
+      confirm: true,
+    );
+    if (passphrase == null || !mounted) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<PeopleProvider>();
     try {
-      final saved = await CircleBackupFiles.save(provider.people);
+      final saved = await CircleBackupFiles.save(
+        provider.people,
+        passphrase: passphrase,
+      );
       if (!saved) return;
       final now = DateTime.now();
       await (await SharedPreferences.getInstance()).setString(
@@ -87,8 +96,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<PeopleProvider>();
     try {
-      final people = await CircleBackupFiles.pick();
-      if (people == null || !mounted) return;
+      final source = await CircleBackupFiles.pickSource();
+      if (source == null || !mounted) return;
+      String? passphrase;
+      if (CircleBackup.isEncrypted(source)) {
+        passphrase = await _askPassphrase(
+          title: 'Unlock this backup',
+          confirm: false,
+        );
+        if (passphrase == null || !mounted) return;
+      }
+      final people = await CircleBackup.decode(source, passphrase: passphrase);
+      if (!mounted) return;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -118,6 +137,130 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on Exception {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not read that backup.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<String?> _askPassphrase({
+    required String title,
+    required bool confirm,
+  }) async {
+    final passphrase = TextEditingController();
+    final repeated = TextEditingController();
+    String? error;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(title),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'The passphrase encrypts this backup file and is never stored. '
+                'Without it the backup cannot be restored.',
+              ),
+              TextField(
+                controller: passphrase,
+                obscureText: true,
+                autocorrect: false,
+                decoration: const InputDecoration(labelText: 'Passphrase'),
+              ),
+              if (confirm)
+                TextField(
+                  controller: repeated,
+                  obscureText: true,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Repeat passphrase',
+                  ),
+                ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = passphrase.text;
+                if (value.trim().length < 8) {
+                  setDialogState(() => error = 'Use at least 8 characters.');
+                  return;
+                }
+                if (confirm && value != repeated.text) {
+                  setDialogState(() => error = 'The passphrases do not match.');
+                  return;
+                }
+                Navigator.pop(context, value);
+              },
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+    passphrase.dispose();
+    repeated.dispose();
+    return result;
+  }
+
+  Future<void> _deleteAllData() async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete all local data?'),
+        content: const Text(
+          'This removes everyone in your circle and the saved MCP server URL '
+          'and sync token from this device. It cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<PeopleProvider>();
+    try {
+      await provider.clearAll();
+      await CircleMcpStore.clear();
+      await (await SharedPreferences.getInstance()).remove(_lastBackupKey);
+      if (!mounted) return;
+      _url.text = defaultCircleMcpUrl;
+      _token.text = '';
+      setState(() {
+        _lastBackup = null;
+        _lastPublished = null;
+      });
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Deleted all local Circle data.')),
+      );
+    } on Exception {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not delete local data.')),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -257,7 +400,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 tokens,
                 title: 'Save a backup',
                 subtitle: _lastBackup == null
-                    ? 'A JSON file of everyone in your circle'
+                    ? 'An encrypted file of everyone in your circle'
                     : 'Last backup: ${_shortDate(_lastBackup!)}',
                 action: 'Save',
                 onTap: _busy ? null : _backup,
@@ -268,6 +411,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: 'Replace this device’s circle with a saved file',
                 action: 'Choose file',
                 onTap: _busy ? null : _restore,
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _section(
+            tokens,
+            title: 'Privacy & data',
+            children: [
+              _actionRow(
+                tokens,
+                title: 'Privacy policy & notice',
+                subtitle: 'How Circle stores, shares, and deletes your data',
+                action: 'View',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PrivacyScreen(),
+                  ),
+                ),
+              ),
+              _actionRow(
+                tokens,
+                title: 'Export my data',
+                subtitle: 'Save an encrypted copy of your circle',
+                action: 'Export',
+                onTap: _busy ? null : _backup,
+              ),
+              _actionRow(
+                tokens,
+                title: 'Delete all local data',
+                subtitle: 'Remove everyone and saved MCP credentials',
+                action: 'Delete',
+                onTap: _busy ? null : _deleteAllData,
               ),
             ],
           ),

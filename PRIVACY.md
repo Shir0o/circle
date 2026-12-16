@@ -1,0 +1,113 @@
+# Circle Privacy Policy & Notice at Collection
+
+**Effective date:** December 15, 2026
+
+Circle is a local-first personal directory app for keeping track of the people
+in your circle and their birthdays. This policy explains what Circle stores,
+why, how it is protected, when it leaves your device, and the choices you have.
+It applies to the Circle app and to the optional Cloudflare-hosted MCP Worker
+in this repository.
+
+## Notice at Collection
+
+When you add a person to Circle, you may enter:
+
+- name (required);
+- life stage (Kids, Teens, College, or Working — this can indicate that a
+  person is a minor);
+- optional birthday (full date, month and year, or none);
+- optional details you choose to enter, such as school, grade, major,
+  occupation, location, interests, dietary needs, how you know them, and
+  free-form notes.
+
+Circle collects this information only from you, only when you enter it, and
+uses it only to display and organize your circle. Circle does not sell your
+information, does not show advertising, and includes no analytics or tracking
+SDKs. The Notice at Collection is also shown in the app under **Settings →
+Privacy & data → Privacy policy & notice**.
+
+## Where data is stored and how it is protected
+
+- **On your device:** your circle is encrypted at rest with AES-256-GCM. The
+  encryption key is kept in the platform secure store (Keychain, Keystore,
+  libsecret, or Windows credential store). The optional MCP sync token is
+  encrypted the same way. Terminal/emulator or test environments without a
+  secure store fall back to a generated key stored with the app preferences.
+- **Backups you export:** backup files are encrypted with a passphrase you
+  choose using PBKDF2-HMAC-SHA256 key derivation and AES-256-GCM. Circle does
+  not store your backup passphrase; a lost passphrase cannot be recovered.
+  Older plaintext backups remain restorable for compatibility.
+- **Optional MCP sync:** if you add a sync token and tap **Publish now**,
+  Circle sends a snapshot of your circle over HTTPS to the Cloudflare-hosted
+  MCP Worker configured in Settings. That snapshot is stored in Cloudflare KV
+  and can be read — or have changes queued — by an AI app you connect and
+  authorize (for example Claude or another MCP client). Queued changes are not
+  applied until you tap **Apply AI changes** in Circle. The sync token is sent
+  only to that server and is stored encrypted on your device.
+
+## Sharing
+
+Circle does not share your data with third parties except:
+
+- with Cloudflare, which hosts the optional MCP Worker and stores its KV data,
+  when you choose to publish;
+- with an AI connector or MCP client you explicitly connect and authorize,
+  which can read the published snapshot and queue changes through the Worker;
+- when required by law or to protect the security and rights of users.
+
+No data is sold or shared for cross-context behavioral advertising.
+
+## Retention and deletion
+
+Local data stays on your device until you delete it. You can:
+
+- edit or delete any person from their profile;
+- delete all local data under **Settings → Privacy & data → Delete all local
+  data**, which removes everyone in your circle and the saved MCP endpoint and
+  sync token from the device;
+- export an encrypted copy of your circle before deleting it.
+
+To stop MCP sharing, delete the saved MCP credentials in Circle and remove the
+Worker deployment or rotate its secrets in Cloudflare. Encrypted backup files
+you saved outside the app remain wherever you stored them until you delete
+them. Cloudflare KV retains a published snapshot until it is overwritten or the
+Worker/KV namespace is deleted.
+
+## Your rights
+
+Depending on where you live — including under the California Online Privacy
+Protection Act (CalOPPA) and the California Consumer Privacy Act as amended by
+the CPRA — you may have the right to know, access, correct, delete, and obtain
+a portable copy of your personal information, and to non-discrimination for
+exercising those rights. Because Circle is local-first, you can exercise
+access, correction, portability (encrypted export), and deletion directly in
+the app. To make a request or ask a question, use the contact method below.
+
+## Children's privacy
+
+Circle may record life-stage information about minors that you, a parent or
+guardian, or someone who knows them chooses to enter. Circle is not directed
+to children under 13, does not knowingly collect personal information directly
+from children under 13, and does not require an account. Do not enter more
+information about a minor than you need, and delete it if you no longer need
+it. If you believe a child's information was entered without appropriate
+consent, contact us to have it removed.
+
+## Security
+
+Circle uses transport encryption (HTTPS) for MCP sync, authenticated Worker
+endpoints, rate limiting on the OAuth consent endpoint, and at-rest encryption
+for local data and backups. No method of storage or transmission is perfectly
+secure; protect your device lock, backup passphrases, and MCP secrets.
+
+## Changes
+
+We may update this policy as Circle changes. Material changes will be reflected
+in this file in the repository and in the in-app notice, with a new effective
+date.
+
+## Contact
+
+Open an issue at <https://github.com/Shir0o/circle/issues> or use private
+vulnerability reporting in the repository's **Security** tab for sensitive
+requests.

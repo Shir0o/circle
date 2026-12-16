@@ -14,7 +14,7 @@ Circle app  --POST /sync (Bearer CIRCLE_SYNC_TOKEN)-->  Cloudflare KV snapshot
                                     (read + queue tools)
 ```
 
-- **Backups** are local JSON and do not go through the Worker.
+- **Backups** are encrypted local files and do not go through the Worker.
 - **MCP publishing** is opt-in in Circle → Settings → *AI apps (MCP)*.
 - The OAuth consent password (`MCP_ACCESS_PASSWORD`) is only for connecting an
   MCP client. It is not the sync token and is never stored in the app.
@@ -38,6 +38,10 @@ screen with the MCP access password. The server exposes read tools and, when `MC
 | `update_person` | Queue field changes for an existing id. |
 | `delete_person` | Queue deletion of an existing id. |
 | `list_pending_changes` | Show what is waiting for Circle. |
+
+`/authorize` is rate limited per client IP with short fixed windows in
+`OAUTH_KV` (10 POST password attempts and 60 GET requests per minute) and
+answers `429 Too Many Requests` with `Retry-After` when the budget is spent.
 
 A static `MCP_AUTH_TOKEN` is also accepted as `Authorization: Bearer ...` for
 CLI/IDE smoke tests.

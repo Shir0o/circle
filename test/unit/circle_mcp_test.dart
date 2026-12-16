@@ -7,7 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
+import 'package:circle/services/circle_crypto.dart';
 import 'package:circle/services/circle_mcp.dart';
+
+class _FixedKeyStore implements CircleKeyStore {
+  const _FixedKeyStore();
+
+  @override
+  Future<List<int>> deviceKey() async => List<int>.generate(32, (i) => i);
+}
 
 void main() {
   const testUrl = 'https://circle-mcp.example.workers.dev';
@@ -145,5 +153,71 @@ void main() {
     expect(await publisher.ackChanges(settings, ['r1']), 1);
     expect(requests[1].url.path, '/changes/ack');
     expect(jsonDecode(requests[1].body)['ids'], ['r1']);
+  });
+
+  group('CircleMcpStore at-rest encryption', () {
+    const keyStore = _FixedKeyStore();
+
+    test(
+      'the sync token is encrypted on write and decrypted on read',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        await CircleMcpStore.write(
+          url: ' https://circle-mcp.example ',
+          token: ' sync-secret ',
+          keyStore: keyStore,
+        );
+        final prefs = await SharedPreferences.getInstance();
+        final stored = prefs.getString('circle_mcp_sync_token')!;
+
+        expect(stored, startsWith('enc:v1:'));
+        expect(stored, isNot(contains('sync-secret')));
+
+        final settings = await CircleMcpStore.read(keyStore: keyStore);
+        expect(settings.url, 'https://circle-mcp.example');
+        expect(settings.token, 'sync-secret');
+      },
+    );
+
+    test('legacy plaintext tokens still load', () async {
+      SharedPreferences.setMockInitialValues({
+        'circle_mcp_url': 'https://circle-mcp.example',
+        'circle_mcp_sync_token': 'legacy-secret',
+      });
+
+      final settings = await CircleMcpStore.read(keyStore: keyStore);
+      expect(settings.token, 'legacy-secret');
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getString('circle_mcp_sync_token')!;
+      expect(stored, startsWith('enc:v1:'));
+      expect(stored, isNot(contains('legacy-secret')));
+    });
+
+    test('an unreadable encrypted token is treated as missing', () async {
+      SharedPreferences.setMockInitialValues({
+        'circle_mcp_sync_token': 'enc:v1:bad:payload:here',
+      });
+
+      final settings = await CircleMcpStore.read(keyStore: keyStore);
+      expect(settings.token, '');
+      expect(settings.isConfigured, isFalse);
+    });
+
+    test('clear removes the URL, token, and publish marker', () async {
+      SharedPreferences.setMockInitialValues({});
+      await CircleMcpStore.write(
+        url: 'https://circle-mcp.example',
+        token: 'secret',
+        keyStore: keyStore,
+      );
+      await CircleMcpStore.markPublished(DateTime.utc(2026, 12, 11));
+
+      await CircleMcpStore.clear();
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('circle_mcp_url'), isNull);
+      expect(prefs.getString('circle_mcp_sync_token'), isNull);
+      expect(await CircleMcpStore.lastPublished(), isNull);
+    });
   });
 }

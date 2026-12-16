@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../theme/design_tokens.dart';
+
+/// In-app notice at collection and summary of the published privacy policy.
+class PrivacyScreen extends StatelessWidget {
+  const PrivacyScreen({super.key});
+
+  static const String policyUrl =
+      'https://github.com/Shir0o/circle/blob/main/PRIVACY.md';
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return Scaffold(
+      backgroundColor: tokens.bg,
+      appBar: AppBar(
+        backgroundColor: tokens.bg,
+        foregroundColor: tokens.text,
+        elevation: 0,
+        title: Text(
+          'Privacy & data',
+          style: GoogleFonts.nunito(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: tokens.text,
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          _card(
+            tokens,
+            title: 'Notice at Collection',
+            body:
+                'Circle stores the people you add on this device: name, life '
+                'stage (which may indicate a person is a minor), optional '
+                'birthday, and details you choose to enter such as school, '
+                'occupation, location, interests, dietary needs, how you know '
+                'them, and notes.\n\n'
+                'Your circle is encrypted at rest on this device with a key '
+                'kept in the platform secure store. Circle does not sell data, '
+                'show ads, or use analytics or tracking.',
+          ),
+          const SizedBox(height: 14),
+          _card(
+            tokens,
+            title: 'AI apps & MCP sync',
+            body:
+                'Publishing is off until you add a sync token in Settings. '
+                'When you publish, Circle sends a snapshot of your circle over '
+                'HTTPS to the Cloudflare-hosted MCP Worker, where it can be '
+                'read or have changes queued by an AI app (such as Claude or '
+                'another MCP client) that you connect and authorize. The sync '
+                'token is stored encrypted on this device. You can delete the '
+                'saved token here and remove the Worker deployment or rotate '
+                'its secrets to revoke access.',
+          ),
+          const SizedBox(height: 14),
+          _card(
+            tokens,
+            title: 'Your choices & rights',
+            body:
+                'You can review and correct any person in Circle, export an '
+                'encrypted backup under Settings, delete one person from their '
+                'profile, or delete all local data under Settings → Privacy & '
+                'data. Deletion removes the local circle and saved MCP '
+                'credentials from this device; backups you created remain '
+                'where you saved them.\n\n'
+                'These choices support access, portability, correction, and '
+                'deletion rights under California privacy laws (CalOPPA and '
+                'CCPA/CPRA) and similar consumer privacy regimes.',
+          ),
+          const SizedBox(height: 14),
+          _card(
+            tokens,
+            title: 'Policy & contact',
+            body:
+                'Read the full published policy, including retention, '
+                'security, children’s privacy, and how to submit a request:\n\n'
+                '$policyUrl\n\n'
+                'For privacy requests, open an issue or use private reporting '
+                'in the repository’s Security tab.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(
+    DesignTokens tokens, {
+    required String title,
+    required String body,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tokens.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: GoogleFonts.nunito(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+              color: tokens.text,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            style: GoogleFonts.nunito(
+              fontSize: 13,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+              color: tokens.muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

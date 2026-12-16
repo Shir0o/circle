@@ -9,6 +9,7 @@
 import OAuthProvider from '@cloudflare/workers-oauth-provider';
 import { handleMcp } from './mcp.js';
 import { handleConsent } from './consent.js';
+import { rateLimit } from './rate_limit.js';
 import { RESOURCE_NAME, publicUrl } from './config.js';
 
 async function constantTimeMatches(provided, expected) {
@@ -29,7 +30,7 @@ function defaultHandler(origin) {
   return {
     async fetch(request, env) {
       const { pathname } = new URL(request.url);
-      if (pathname === '/authorize') return handleConsent(request, env);
+      if (pathname === '/authorize') return handleAuthorize(request, env);
       if (pathname === '/healthz') return new Response('ok', { headers: { 'content-type': 'text/plain' } });
       if (pathname === '/sync') return handleSync(request, env);
       if (pathname === '/changes' || pathname === '/changes/ack') return handleChanges(request, env, pathname);
@@ -97,6 +98,22 @@ export default {
     return provider.fetch(request, env, ctx);
   },
 };
+
+export async function handleAuthorize(request, env) {
+  const limit = request.method === 'POST' ? 10 : 60;
+  const result = await rateLimit(request, env, { bucket: 'authorize', limit });
+  if (!result.allowed) {
+    return new Response('Too many requests. Try again later.', {
+      status: 429,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'retry-after': String(result.retryAfter),
+        'cache-control': 'no-store',
+      },
+    });
+  }
+  return handleConsent(request, env);
+}
 
 function landing(origin) {
   const html = `<!doctype html>

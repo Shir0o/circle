@@ -74,7 +74,20 @@ void main() {
       ]);
     });
 
-    test('first save writes to storage', () async {
+    test('legacy plaintext storage is migrated to encrypted on load', () async {
+      final legacy = jsonEncode([person(id: 1, name: 'Maya Chen').toJson()]);
+      SharedPreferences.setMockInitialValues({'circle_people_v1': legacy});
+      final prefs = await SharedPreferences.getInstance();
+      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+
+      expect(provider.people.map((p) => p.name), ['Maya Chen']);
+      final stored = prefs.getString('circle_people_v1')!;
+      expect(stored, startsWith('enc:v1:'));
+      expect(stored, isNot(contains('Maya')));
+    });
+
+    test('first save writes encrypted storage', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final provider = PeopleProvider(prefs: prefs, clock: clock);
@@ -83,7 +96,50 @@ void main() {
       expect(prefs.getString('circle_people_v1'), isNull);
       await provider.savePerson(person(id: 7, name: 'New Member'));
 
-      expect(prefs.getString('circle_people_v1'), isNotNull);
+      final stored = prefs.getString('circle_people_v1');
+      expect(stored, isNotNull);
+      expect(stored!, startsWith('enc:v1:'));
+      expect(stored, isNot(contains('New Member')));
+    });
+
+    test('encrypted storage round-trips across provider instances', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final first = PeopleProvider(prefs: prefs, clock: clock);
+      await first.init();
+      await first.savePerson(person(id: 7, name: 'Maya Chen'));
+
+      final second = PeopleProvider(prefs: prefs, clock: clock);
+      await second.init();
+
+      expect(second.people.map((p) => p.name), ['Maya Chen']);
+    });
+
+    test('corrupt encrypted storage is backed up, not overwritten', () async {
+      const corrupt = 'enc:v1:not:valid:payload';
+      SharedPreferences.setMockInitialValues({'circle_people_v1': corrupt});
+      final prefs = await SharedPreferences.getInstance();
+      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+
+      expect(provider.people, isEmpty);
+      expect(prefs.getString('circle_people_v1_backup'), corrupt);
+      expect(prefs.getString('circle_people_v1'), corrupt);
+    });
+
+    test('clearAll removes people and stored payloads', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+      await provider.savePerson(person(id: 1, name: 'Maya Chen'));
+
+      await provider.clearAll();
+
+      expect(provider.people, isEmpty);
+      expect(provider.selectedPerson, isNull);
+      expect(prefs.getString('circle_people_v1'), isNull);
+      expect(prefs.getString('circle_people_v1_backup'), isNull);
     });
   });
 
@@ -255,7 +311,9 @@ void main() {
 
       expect(provider.people.map((p) => p.name), ['New']);
       expect(notified, 1);
-      expect(jsonDecode(prefs.getString('circle_people_v1')!), hasLength(1));
+      final stored = prefs.getString('circle_people_v1')!;
+      expect(stored, startsWith('enc:v1:'));
+      expect(stored, isNot(contains('New')));
     });
 
     test('replacing drops a selection that is no longer present', () async {
@@ -303,7 +361,7 @@ void main() {
       expect(provider.people.map((p) => p.name), ['Ben Lee', 'Dana Kim']);
       expect(provider.people.first.occupation, 'Principal');
       expect(provider.people.last.id, 3);
-      expect(jsonDecode(prefs.getString('circle_people_v1')!), hasLength(2));
+      expect(prefs.getString('circle_people_v1'), startsWith('enc:v1:'));
     });
 
     test('missing targets are skipped and stay queued', () async {

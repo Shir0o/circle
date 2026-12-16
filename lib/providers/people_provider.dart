@@ -6,6 +6,7 @@ import '../models/clock.dart';
 import '../models/life_stage.dart';
 import '../models/overview_stats.dart';
 import '../models/person.dart';
+import '../services/circle_crypto.dart';
 import '../services/circle_mcp.dart';
 
 /// How the Directory orders people: alphabetically, or newest-added first.
@@ -17,6 +18,7 @@ class PeopleProvider extends ChangeNotifier {
 
   final Clock _clock;
   final SharedPreferences? _prefs;
+  final CircleKeyStore _keyStore;
 
   List<Person> _people = [];
   String _searchQuery = '';
@@ -33,10 +35,14 @@ class PeopleProvider extends ChangeNotifier {
   bool get isInitialized => _isInitialized;
   DateTime get today => _clock.today;
 
-  PeopleProvider({Clock? clock, SharedPreferences? prefs})
-    : _clock = clock ?? Clock(),
-      // ignore: prefer_initializing_formals
-      _prefs = prefs {
+  PeopleProvider({
+    Clock? clock,
+    SharedPreferences? prefs,
+    CircleKeyStore? keyStore,
+  }) : _clock = clock ?? Clock(),
+       // ignore: prefer_initializing_formals
+       _prefs = prefs,
+       _keyStore = keyStore ?? SecureCircleKeyStore() {
     init();
   }
 
@@ -45,14 +51,34 @@ class PeopleProvider extends ChangeNotifier {
 
     final jsonString = prefs.getString(_storageKey);
     if (jsonString != null && jsonString.isNotEmpty) {
+      var migrated = false;
       try {
-        final decoded = jsonDecode(jsonString);
+        String decodedJson;
+        if (CircleCrypto.isEncrypted(jsonString)) {
+          decodedJson = await CircleCrypto.decrypt(
+            jsonString,
+            await _keyStore.deviceKey(),
+          );
+        } else {
+          decodedJson = jsonString;
+          migrated = true;
+        }
+        final decoded = jsonDecode(decodedJson);
         if (decoded is! List) {
           throw const FormatException('stored data is not a list');
         }
         _people = decoded
             .map((e) => Person.fromJson(e as Map<String, dynamic>))
             .toList();
+        if (migrated) {
+          // Legacy plaintext storage is upgraded to an encrypted envelope at
+          // the next opportunity without ever leaving the original readable.
+          try {
+            await _persist();
+          } on Object {
+            // A failed upgrade keeps the in-memory data; the next save retries.
+          }
+        }
       } catch (_) {
         // Preserve the raw payload under a backup key; start empty and never
         // overwrite the original key on read.
@@ -71,7 +97,11 @@ class PeopleProvider extends ChangeNotifier {
   Future<void> _persist() async {
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     final jsonString = jsonEncode(_people.map((p) => p.toJson()).toList());
-    await prefs.setString(_storageKey, jsonString);
+    final encrypted = await CircleCrypto.encrypt(
+      jsonString,
+      await _keyStore.deviceKey(),
+    );
+    await prefs.setString(_storageKey, encrypted);
   }
 
   void setSearchQuery(String query) {
@@ -210,6 +240,16 @@ class PeopleProvider extends ChangeNotifier {
       _selectedPerson = null;
     }
     await _persist();
+    notifyListeners();
+  }
+
+  /// Remove every local person and the stored payloads (consumer deletion).
+  Future<void> clearAll() async {
+    _people = [];
+    _selectedPerson = null;
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    await prefs.remove(_storageKey);
+    await prefs.remove(_backupKey);
     notifyListeners();
   }
 
