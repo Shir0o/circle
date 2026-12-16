@@ -297,7 +297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   autocorrect: false,
                   decoration: const InputDecoration(
                     labelText: 'MCP server URL',
-                    hintText: defaultCircleMcpUrl,
+                    hintText: circleMcpUrlHint,
                   ),
                 ),
               ),

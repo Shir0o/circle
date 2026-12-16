@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/services/circle_mcp.dart';
 
 void main() {
+  const testUrl = 'https://circle-mcp.example.workers.dev';
   final maya = Person(
     id: 1,
     name: 'Maya Chen',
@@ -16,6 +18,16 @@ void main() {
     bMonth: 7,
     bDay: 4,
   );
+
+  test('without a built-in URL, nothing is configured to publish', () async {
+    SharedPreferences.setMockInitialValues({});
+
+    final settings = await CircleMcpStore.read();
+
+    expect(defaultCircleMcpUrl, isEmpty);
+    expect(settings.url, isEmpty);
+    expect(settings.isConfigured, isFalse);
+  });
 
   test(
     'publish posts the whole snapshot to /sync with the sync token',
@@ -60,7 +72,7 @@ void main() {
 
     await expectLater(
       publisher.publish(
-        settings: const CircleMcpSettings(url: defaultCircleMcpUrl, token: ' '),
+        settings: const CircleMcpSettings(url: testUrl, token: ' '),
         people: [maya],
       ),
       throwsFormatException,
@@ -93,10 +105,7 @@ void main() {
 
     await expectLater(
       publisher.publish(
-        settings: const CircleMcpSettings(
-          url: defaultCircleMcpUrl,
-          token: 'bad',
-        ),
+        settings: const CircleMcpSettings(url: testUrl, token: 'bad'),
         people: [maya],
       ),
       throwsA(predicate((error) => error.toString().contains('Unauthorized'))),
@@ -126,10 +135,7 @@ void main() {
         return http.Response(jsonEncode({'ok': true, 'removed': 1}), 200);
       }),
     );
-    const settings = CircleMcpSettings(
-      url: defaultCircleMcpUrl,
-      token: 'secret',
-    );
+    const settings = CircleMcpSettings(url: testUrl, token: 'secret');
 
     final changes = await publisher.fetchChanges(settings);
     expect(changes.single.id, 'r1');

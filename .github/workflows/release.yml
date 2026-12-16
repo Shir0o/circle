@@ -129,11 +129,19 @@ jobs:
         env:
           CI: 'true'
 
+      # CIRCLE_MCP_URL prefills the MCP server URL in Settings. It is optional:
+      # when the secret is unset the app ships with an empty URL field.
       - name: Build signed release AAB
-        run: flutter build appbundle --release --no-tree-shake-icons --build-number=${{ steps.vc.outputs.code }}
+        env:
+          CIRCLE_MCP_URL: ${{ secrets.CIRCLE_MCP_URL }}
+        run: |
+          [ -n "$CIRCLE_MCP_URL" ] || echo "::warning::CIRCLE_MCP_URL secret is not set; the app will ship without a prefilled MCP URL."
+          flutter build appbundle --release --no-tree-shake-icons --build-number=${{ steps.vc.outputs.code }} --dart-define=CIRCLE_MCP_URL="$CIRCLE_MCP_URL"
 
       - name: Build signed release APK
-        run: flutter build apk --release --no-tree-shake-icons --build-number=${{ steps.vc.outputs.code }}
+        env:
+          CIRCLE_MCP_URL: ${{ secrets.CIRCLE_MCP_URL }}
+        run: flutter build apk --release --no-tree-shake-icons --build-number=${{ steps.vc.outputs.code }} --dart-define=CIRCLE_MCP_URL="$CIRCLE_MCP_URL"
 
       - name: Locate built artifacts
         id: locate

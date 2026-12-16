@@ -18,6 +18,7 @@ MCP_OWNER_ID = "circle-owner"
 MCP_WRITE_ENABLED = "true"
 
 # Secrets (never in this file):
+#   npx wrangler secret put MCP_PUBLIC_URL        # https origin, e.g. https://circle-mcp.<subdomain>.workers.dev (required)
 #   npx wrangler secret put MCP_ACCESS_PASSWORD   # consent-screen password
 #   npx wrangler secret put MCP_AUTH_TOKEN        # optional static Bearer token for CLI/IDE clients
 #   npx wrangler secret put CIRCLE_SYNC_TOKEN     # bearer token for POST /sync

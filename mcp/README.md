@@ -23,7 +23,8 @@ Circle app  --POST /sync (Bearer CIRCLE_SYNC_TOKEN)-->  Cloudflare KV snapshot
 
 ## Connect an MCP client
 
-Use `https://circle-mcp.yilongwang05.workers.dev/mcp` and approve the consent
+Use your Worker's URL plus `/mcp` (for example
+`https://circle-mcp.<your-subdomain>.workers.dev/mcp`) and approve the consent
 screen with the MCP access password. The server exposes read tools and, when `MCP_WRITE_ENABLED="true"`, write tools that queue changes:
 
 | Tool | What it does |
@@ -62,6 +63,7 @@ stores one KV key, `snapshot`, so readers never see a half-written update.
 ```sh
 cd mcp
 npm install
+npx wrangler secret put MCP_PUBLIC_URL   # https://circle-mcp.<your-subdomain>.workers.dev
 npx wrangler secret put MCP_ACCESS_PASSWORD
 npx wrangler secret put CIRCLE_SYNC_TOKEN
 npx wrangler secret put MCP_AUTH_TOKEN   # optional
@@ -75,6 +77,13 @@ Bindings:
 - `CIRCLE_DATA` — the published people snapshot.
 - `MCP_OWNER_ID=circle-owner`.
 
+`MCP_PUBLIC_URL` is the Worker's https origin, with no path or trailing slash.
+It is the OAuth resource identifier, so it must match the URL clients connect
+to exactly. It is kept out of the repo so the account's workers.dev subdomain
+is not public. Until it is set, the Worker answers every request with 503 and
+logs why.
+
 `wrangler.toml` contains namespace ids; keep secrets in Cloudflare, never in the
-repo. For local development, create `mcp/.dev.vars` with the same three names
-(ignored by Git).
+repo. For local development, create `mcp/.dev.vars` with the same names
+(ignored by Git); set `MCP_PUBLIC_URL=https://localhost:8787` there and run
+`npx wrangler dev --local-protocol https`.

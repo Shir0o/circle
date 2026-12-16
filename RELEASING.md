@@ -59,3 +59,4 @@ The pipeline uses secrets configured under **Settings → Secrets and variables 
 | `STORE_PASSWORD`        | Password for the keystore file itself.                                  |
 | `PLAY_SUPPLY_JSON_KEY`  | Contents of the Play Console service-account JSON (release-manager).    |
 | `ENV_SECRETS`           | Optional `.env` contents if required by the app.                        |
+| `CIRCLE_MCP_URL`        | Optional. MCP Worker URL prefilled in Settings (passed as `--dart-define=CIRCLE_MCP_URL`). Unset: the URL field starts empty. |

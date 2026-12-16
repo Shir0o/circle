@@ -9,9 +9,7 @@
 import OAuthProvider from '@cloudflare/workers-oauth-provider';
 import { handleMcp } from './mcp.js';
 import { handleConsent } from './consent.js';
-import { PUBLIC_URL, RESOURCE_NAME } from './config.js';
-
-const MCP_RESOURCE = `${PUBLIC_URL}/mcp`;
+import { RESOURCE_NAME, publicUrl } from './config.js';
 
 async function constantTimeMatches(provided, expected) {
   if (!expected || !provided) return false;
@@ -27,17 +25,19 @@ async function constantTimeMatches(provided, expected) {
   return diff === 0;
 }
 
-const defaultHandler = {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (pathname === '/authorize') return handleConsent(request, env);
-    if (pathname === '/healthz') return new Response('ok', { headers: { 'content-type': 'text/plain' } });
-    if (pathname === '/sync') return handleSync(request, env);
-    if (pathname === '/changes' || pathname === '/changes/ack') return handleChanges(request, env, pathname);
-    if (pathname === '/') return landing();
-    return new Response('Not found', { status: 404 });
-  },
-};
+function defaultHandler(origin) {
+  return {
+    async fetch(request, env) {
+      const { pathname } = new URL(request.url);
+      if (pathname === '/authorize') return handleConsent(request, env);
+      if (pathname === '/healthz') return new Response('ok', { headers: { 'content-type': 'text/plain' } });
+      if (pathname === '/sync') return handleSync(request, env);
+      if (pathname === '/changes' || pathname === '/changes/ack') return handleChanges(request, env, pathname);
+      if (pathname === '/') return landing(origin);
+      return new Response('Not found', { status: 404 });
+    },
+  };
+}
 
 const apiHandler = {
   async fetch(request, env) {
@@ -45,28 +45,60 @@ const apiHandler = {
   },
 };
 
-export default new OAuthProvider({
-  apiRoute: '/mcp',
-  apiHandler,
-  defaultHandler,
-  authorizeEndpoint: '/authorize',
-  tokenEndpoint: '/token',
-  clientRegistrationEndpoint: '/register',
-  resourceMetadata: { resource: MCP_RESOURCE, resource_name: RESOURCE_NAME },
-  scopesSupported: ['circle'],
-  accessTokenTTL: 60 * 60,
-  refreshTokenTTL: 30 * 24 * 60 * 60,
-  clientRegistrationTTL: 90 * 24 * 60 * 60,
-  resolveExternalToken: async ({ token, env }) => {
-    if (!(await constantTimeMatches(token, env.MCP_AUTH_TOKEN))) return null;
-    return {
-      props: { owner: env.MCP_OWNER_ID || 'circle-owner', source: 'bearer-token' },
-      audience: MCP_RESOURCE,
-    };
-  },
-});
+function createProvider(origin) {
+  const mcpResource = `${origin}/mcp`;
+  return new OAuthProvider({
+    apiRoute: '/mcp',
+    apiHandler,
+    defaultHandler: defaultHandler(origin),
+    authorizeEndpoint: '/authorize',
+    tokenEndpoint: '/token',
+    clientRegistrationEndpoint: '/register',
+    resourceMetadata: { resource: mcpResource, resource_name: RESOURCE_NAME },
+    scopesSupported: ['circle'],
+    accessTokenTTL: 60 * 60,
+    refreshTokenTTL: 30 * 24 * 60 * 60,
+    clientRegistrationTTL: 90 * 24 * 60 * 60,
+    resolveExternalToken: async ({ token, env }) => {
+      if (!(await constantTimeMatches(token, env.MCP_AUTH_TOKEN))) return null;
+      return {
+        props: { owner: env.MCP_OWNER_ID || 'circle-owner', source: 'bearer-token' },
+        audience: mcpResource,
+      };
+    },
+  });
+}
 
-function landing() {
+// The origin comes from the MCP_PUBLIC_URL secret, which is only readable per
+// request, so the provider is built on first use and reused per isolate.
+let provider = null;
+let providerOrigin = null;
+
+export default {
+  async fetch(request, env, ctx) {
+    const origin = publicUrl(env);
+    if (!origin) {
+      // Fail closed: without the canonical origin there is no valid OAuth
+      // resource, so nothing (MCP, OAuth, sync) is served.
+      console.error(
+        'Circle MCP is not configured: set the MCP_PUBLIC_URL secret to the ' +
+          "Worker's https origin (for example https://circle-mcp.<subdomain>.workers.dev). " +
+          'Refusing all requests until it is set.',
+      );
+      return new Response('Circle MCP is not configured.', {
+        status: 503,
+        headers: { 'content-type': 'text/plain' },
+      });
+    }
+    if (!provider || providerOrigin !== origin) {
+      provider = createProvider(origin);
+      providerOrigin = origin;
+    }
+    return provider.fetch(request, env, ctx);
+  },
+};
+
+function landing(origin) {
   const html = `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -83,7 +115,7 @@ function landing() {
 <body><main>
   <h1>${RESOURCE_NAME} · MCP server</h1>
   <p>Search Circle and queue changes over the Model Context Protocol. Changes are applied in the Circle app.</p>
-  <p>Connect it from Claude or Antigravity with <code>${PUBLIC_URL}/mcp</code>.
+  <p>Connect it from Claude or Antigravity with <code>${origin}/mcp</code>.
      You will be asked for the access password.</p>
 </main></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
