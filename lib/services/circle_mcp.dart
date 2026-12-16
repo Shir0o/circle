@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/person.dart';
+import 'circle_crypto.dart';
 
 /// The MCP server URL to prefill, injected at build time with
 /// `--dart-define=CIRCLE_MCP_URL=https://...` so it stays out of this public
@@ -33,7 +34,7 @@ class CircleMcpStore {
   static const _tokenKey = 'circle_mcp_sync_token';
   static const _lastPublishedKey = 'circle_mcp_last_published';
 
-  static Future<CircleMcpSettings> read() async {
+  static Future<CircleMcpSettings> read({CircleKeyStore? keyStore}) async {
     final prefs = await SharedPreferences.getInstance();
     final url = prefs.getString(_urlKey) ?? defaultCircleMcpUrl;
     if (url.trim().isEmpty) {
@@ -42,16 +43,49 @@ class CircleMcpStore {
         'saved); publishing is off until one is entered in Settings.',
       );
     }
-    return CircleMcpSettings(url: url, token: prefs.getString(_tokenKey) ?? '');
+    final stored = prefs.getString(_tokenKey) ?? '';
+    var token = stored;
+    if (CircleCrypto.isEncrypted(stored)) {
+      try {
+        token = await CircleCrypto.decrypt(
+          stored,
+          await (keyStore ?? SecureCircleKeyStore()).deviceKey(),
+        );
+      } on FormatException {
+        token = '';
+      }
+    } else if (stored.isNotEmpty) {
+      // Legacy plaintext token: upgrade it to an encrypted envelope.
+      try {
+        final encrypted = await CircleCrypto.encrypt(
+          stored,
+          await (keyStore ?? SecureCircleKeyStore()).deviceKey(),
+        );
+        await prefs.setString(_tokenKey, encrypted);
+      } on Object {
+        // Keep the readable token in memory even if the upgrade fails.
+      }
+    }
+    return CircleMcpSettings(url: url, token: token);
   }
 
   static Future<void> write({
     required String url,
     required String token,
+    CircleKeyStore? keyStore,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_urlKey, url.trim());
-    await prefs.setString(_tokenKey, token.trim());
+    final trimmed = token.trim();
+    if (trimmed.isEmpty) {
+      await prefs.setString(_tokenKey, '');
+      return;
+    }
+    final encrypted = await CircleCrypto.encrypt(
+      trimmed,
+      await (keyStore ?? SecureCircleKeyStore()).deviceKey(),
+    );
+    await prefs.setString(_tokenKey, encrypted);
   }
 
   static Future<DateTime?> lastPublished() async {
@@ -66,6 +100,14 @@ class CircleMcpStore {
       _lastPublishedKey,
       at.toUtc().toIso8601String(),
     );
+  }
+
+  /// Remove the saved MCP endpoint, sync token, and publish timestamp.
+  static Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_urlKey);
+    await prefs.remove(_tokenKey);
+    await prefs.remove(_lastPublishedKey);
   }
 }
 

@@ -94,6 +94,12 @@ lib/
 
 Contributions are welcome! Please review [CONTRIBUTING.md](CONTRIBUTING.md) for details on code standards and submitting pull requests.
 
+## 🔒 Privacy
+
+Circle is local-first: your circle, its at-rest encryption, encrypted backups,
+optional MCP sharing, and deletion flows are described in the
+[Privacy Policy & Notice at Collection](PRIVACY.md).
+
 ## 📄 License
 
 Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
