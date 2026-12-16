@@ -6,6 +6,7 @@ import 'models/clock.dart';
 import 'providers/people_provider.dart';
 import 'theme/app_theme.dart';
 import 'screens/main_screen.dart';
+import 'screens/storage_recovery_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +30,13 @@ class CircleApp extends StatelessWidget {
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: ThemeMode.system,
-        home: const MainScreen(),
+        // A circle that cannot be opened gets a recovery screen, never an
+        // empty app whose next save would replace it.
+        home: Selector<PeopleProvider, bool>(
+          selector: (_, provider) => provider.isLocked,
+          builder: (_, locked, _) =>
+              locked ? const StorageRecoveryScreen() : const MainScreen(),
+        ),
       ),
     );
   }

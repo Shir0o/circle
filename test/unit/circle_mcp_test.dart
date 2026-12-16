@@ -14,7 +14,10 @@ class _FixedKeyStore implements CircleKeyStore {
   const _FixedKeyStore();
 
   @override
-  Future<List<int>> deviceKey() async => List<int>.generate(32, (i) => i);
+  Future<List<int>> existingKey() async => List<int>.generate(32, (i) => i);
+
+  @override
+  Future<List<int>> keyForWriting() async => List<int>.generate(32, (i) => i);
 }
 
 void main() {

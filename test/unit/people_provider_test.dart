@@ -7,7 +7,28 @@ import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/providers/people_provider.dart';
+import 'package:circle/services/circle_crypto.dart';
 import 'package:circle/services/circle_mcp.dart';
+
+import '../helpers/fake_secure_storage.dart';
+
+class _FlakyKeyStore implements CircleKeyStore {
+  bool fail = true;
+  final List<int> key = List<int>.generate(32, (i) => i);
+
+  @override
+  Future<List<int>> existingKey() async => _key();
+
+  @override
+  Future<List<int>> keyForWriting() async => _key();
+
+  List<int> _key() {
+    if (fail) {
+      throw const CircleKeyUnavailable(CircleKeyProblem.unreadable);
+    }
+    return key;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -115,18 +136,6 @@ void main() {
       expect(second.people.map((p) => p.name), ['Maya Chen']);
     });
 
-    test('corrupt encrypted storage is backed up, not overwritten', () async {
-      const corrupt = 'enc:v1:not:valid:payload';
-      SharedPreferences.setMockInitialValues({'circle_people_v1': corrupt});
-      final prefs = await SharedPreferences.getInstance();
-      final provider = PeopleProvider(prefs: prefs, clock: clock);
-      await provider.init();
-
-      expect(provider.people, isEmpty);
-      expect(prefs.getString('circle_people_v1_backup'), corrupt);
-      expect(prefs.getString('circle_people_v1'), corrupt);
-    });
-
     test('clearAll removes people and stored payloads', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -141,6 +150,241 @@ void main() {
       expect(prefs.getString('circle_people_v1'), isNull);
       expect(prefs.getString('circle_people_v1_backup'), isNull);
     });
+  });
+
+  group('PeopleProvider never strands an encrypted circle', () {
+    final keyA = List<int>.generate(32, (i) => i);
+    final keyB = List<int>.generate(32, (i) => 255 - i);
+    late SharedPreferences prefs;
+    late FakeSecureStorage storage;
+
+    SecureCircleKeyStore keys() =>
+        SecureCircleKeyStore(storage: storage, preferences: () async => prefs);
+
+    String peopleJson(List<Person> people) =>
+        jsonEncode(people.map((p) => p.toJson()).toList());
+
+    Future<String> encryptedCircle(List<int> key) => CircleCrypto.encrypt(
+      peopleJson([person(id: 1, name: 'Maya Chen')]),
+      key,
+    );
+
+    Future<void> seed(Map<String, Object> values) async {
+      SharedPreferences.setMockInitialValues(values);
+      prefs = await SharedPreferences.getInstance();
+      storage = FakeSecureStorage();
+    }
+
+    Future<PeopleProvider> open([CircleKeyStore? keyStore]) async {
+      final provider = PeopleProvider(
+        prefs: prefs,
+        clock: clock,
+        keyStore: keyStore ?? keys(),
+      );
+      await provider.init();
+      return provider;
+    }
+
+    Future<void> expectSaveRefused(PeopleProvider provider) async {
+      await expectLater(
+        provider.savePerson(person(id: 9, name: 'New Person')),
+        throwsStateError,
+      );
+    }
+
+    test(
+      'the wrong key locks the circle; a save does not overwrite it',
+      () async {
+        final stored = await encryptedCircle(keyA);
+        await seed({'circle_people_v1': stored});
+        storage.values[SecureCircleKeyStore.legacyEntryName] = base64Url.encode(
+          keyB,
+        );
+
+        final provider = await open();
+
+        expect(provider.storageProblem, CircleStorageProblem.cannotDecrypt);
+        expect(provider.people, isEmpty);
+        await expectSaveRefused(provider);
+        expect(prefs.getString('circle_people_v1'), stored);
+        expect(prefs.getString('circle_people_v1_backup'), isNull);
+      },
+    );
+
+    test('corrupt encrypted data locks the circle and is kept as is', () async {
+      const corrupt = 'enc:v1:not:valid:payload';
+      await seed({'circle_people_v1': corrupt});
+      storage.values[SecureCircleKeyStore.legacyEntryName] = base64Url.encode(
+        keyA,
+      );
+
+      final provider = await open();
+
+      expect(provider.isLocked, isTrue);
+      await expectSaveRefused(provider);
+      expect(prefs.getString('circle_people_v1'), corrupt);
+    });
+
+    test('a missing key locks the circle and no new key is made', () async {
+      final stored = await encryptedCircle(keyA);
+      await seed({'circle_people_v1': stored});
+
+      final provider = await open();
+
+      expect(provider.storageProblem, CircleStorageProblem.keyMissing);
+      await expectSaveRefused(provider);
+      expect(storage.writes, isEmpty);
+      expect(prefs.getString('circle_device_key_fallback'), isNull);
+      expect(prefs.getString('circle_people_v1'), stored);
+    });
+
+    test(
+      'a key read error creates no key, and Try again unlocks once the store '
+      'answers',
+      () async {
+        final stored = await encryptedCircle(keyA);
+        await seed({'circle_people_v1': stored});
+        storage.values[SecureCircleKeyStore.legacyEntryName] = base64Url.encode(
+          keyA,
+        );
+        storage.failReads = true;
+
+        final provider = await open();
+
+        expect(provider.storageProblem, CircleStorageProblem.keyUnreadable);
+        await expectSaveRefused(provider);
+        expect(storage.writes, isEmpty);
+        expect(prefs.getString('circle_device_key_fallback'), isNull);
+        expect(prefs.getString('circle_people_v1'), stored);
+
+        storage.failReads = false;
+        await provider.retryUnlock();
+
+        expect(provider.isLocked, isFalse);
+        expect(provider.people.map((p) => p.name), ['Maya Chen']);
+      },
+    );
+
+    test(
+      'Start fresh sets the locked circle aside and saves with a new key',
+      () async {
+        final stored = await encryptedCircle(keyA);
+        await seed({'circle_people_v1': stored});
+        final provider = await open();
+        expect(provider.isLocked, isTrue);
+
+        await provider.startFresh();
+        await provider.savePerson(person(id: 2, name: 'Diego Morales'));
+
+        final aside = prefs.getKeys().where(
+          (k) => k.startsWith('circle_people_v1_locked_'),
+        );
+        expect(aside, hasLength(1));
+        expect(prefs.getString(aside.single), stored);
+        expect(provider.people.map((p) => p.name), ['Diego Morales']);
+        final reopened = await open();
+        expect(reopened.people.map((p) => p.name), ['Diego Morales']);
+      },
+    );
+
+    test('Start fresh can restore people from a backup', () async {
+      await seed({'circle_people_v1': await encryptedCircle(keyA)});
+      final provider = await open();
+
+      await provider.startFresh(restore: [person(id: 5, name: 'Sofia Reyes')]);
+
+      expect((await open()).people.map((p) => p.name), ['Sofia Reyes']);
+    });
+
+    test('clearAll also removes circles set aside by Start fresh', () async {
+      await seed({'circle_people_v1': await encryptedCircle(keyA)});
+      final provider = await open();
+      await provider.startFresh();
+
+      await provider.clearAll();
+
+      expect(
+        prefs.getKeys().where((k) => k.startsWith('circle_people_v1_locked_')),
+        isEmpty,
+      );
+    });
+
+    test('migration swaps in a verified encrypted copy', () async {
+      final plaintext = peopleJson([person(id: 1, name: 'Maya Chen')]);
+      await seed({'circle_people_v1': plaintext});
+
+      final provider = await open();
+
+      expect(provider.people.map((p) => p.name), ['Maya Chen']);
+      final stored = prefs.getString('circle_people_v1')!;
+      expect(stored, startsWith('enc:v1:'));
+      expect(
+        await CircleCrypto.decrypt(stored, await keys().existingKey()),
+        plaintext,
+      );
+      expect(prefs.getString('circle_people_v1_encrypting'), isNull);
+    });
+
+    test(
+      'a migration interrupted before the swap reruns on the next launch',
+      () async {
+        final plaintext = peopleJson([person(id: 1, name: 'Maya Chen')]);
+        // The crash left a staged copy, but the plaintext is still in place.
+        await seed({
+          'circle_people_v1': plaintext,
+          'circle_people_v1_encrypting': 'enc:v1:half:written:copy',
+        });
+
+        final provider = await open();
+
+        expect(provider.people.map((p) => p.name), ['Maya Chen']);
+        expect(prefs.getString('circle_people_v1'), startsWith('enc:v1:'));
+        expect(prefs.getString('circle_people_v1_encrypting'), isNull);
+      },
+    );
+
+    test(
+      'a migration interrupted after the swap only drops the staged copy',
+      () async {
+        final stored = await encryptedCircle(keyA);
+        await seed({
+          'circle_people_v1': stored,
+          'circle_people_v1_encrypting': stored,
+        });
+        storage.values[SecureCircleKeyStore.legacyEntryName] = base64Url.encode(
+          keyA,
+        );
+
+        final provider = await open();
+
+        expect(provider.people.map((p) => p.name), ['Maya Chen']);
+        expect(prefs.getString('circle_people_v1'), stored);
+        expect(prefs.getString('circle_people_v1_encrypting'), isNull);
+      },
+    );
+
+    test(
+      'a failed migration keeps the plaintext and retries next launch',
+      () async {
+        final plaintext = peopleJson([person(id: 1, name: 'Maya Chen')]);
+        await seed({'circle_people_v1': plaintext});
+        final flaky = _FlakyKeyStore();
+
+        final first = await open(flaky);
+
+        expect(first.isLocked, isFalse);
+        expect(first.people.map((p) => p.name), ['Maya Chen']);
+        expect(prefs.getString('circle_people_v1'), plaintext);
+        expect(prefs.getString('circle_people_v1_encrypting'), isNull);
+
+        flaky.fail = false;
+        final second = await open(flaky);
+
+        expect(second.people.map((p) => p.name), ['Maya Chen']);
+        final stored = prefs.getString('circle_people_v1')!;
+        expect(await CircleCrypto.decrypt(stored, flaky.key), plaintext);
+      },
+    );
   });
 
   group('PeopleProvider date logic uses the injected clock', () {

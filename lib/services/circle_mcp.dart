@@ -44,26 +44,28 @@ class CircleMcpStore {
       );
     }
     final stored = prefs.getString(_tokenKey) ?? '';
+    final keys = keyStore ?? SecureCircleKeyStore.instance;
     var token = stored;
     if (CircleCrypto.isEncrypted(stored)) {
       try {
-        token = await CircleCrypto.decrypt(
-          stored,
-          await (keyStore ?? SecureCircleKeyStore()).deviceKey(),
-        );
-      } on FormatException {
+        token = await CircleCrypto.decrypt(stored, await keys.existingKey());
+      } on Object catch (error) {
+        // Treated as not set; entering the token again replaces it.
+        debugPrint('Circle MCP: could not read the saved sync token ($error)');
         token = '';
       }
     } else if (stored.isNotEmpty) {
-      // Legacy plaintext token: upgrade it to an encrypted envelope.
+      // Legacy plaintext token: replace it with an encrypted copy once that
+      // copy is known to decrypt. On failure the plaintext stays for a retry.
       try {
-        final encrypted = await CircleCrypto.encrypt(
-          stored,
-          await (keyStore ?? SecureCircleKeyStore()).deviceKey(),
-        );
+        final key = await keys.keyForWriting();
+        final encrypted = await CircleCrypto.encrypt(stored, key);
+        if (await CircleCrypto.decrypt(encrypted, key) != stored) {
+          throw StateError('the encrypted token did not match');
+        }
         await prefs.setString(_tokenKey, encrypted);
-      } on Object {
-        // Keep the readable token in memory even if the upgrade fails.
+      } on Object catch (error) {
+        debugPrint('Circle MCP: could not encrypt the sync token yet ($error)');
       }
     }
     return CircleMcpSettings(url: url, token: token);
@@ -83,7 +85,7 @@ class CircleMcpStore {
     }
     final encrypted = await CircleCrypto.encrypt(
       trimmed,
-      await (keyStore ?? SecureCircleKeyStore()).deviceKey(),
+      await (keyStore ?? SecureCircleKeyStore.instance).keyForWriting(),
     );
     await prefs.setString(_tokenKey, encrypted);
   }

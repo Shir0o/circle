@@ -1,50 +1,11 @@
 import 'dart:convert';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:circle/services/circle_crypto.dart';
 
-class _FakeSecureStorage extends FlutterSecureStorage {
-  _FakeSecureStorage();
-
-  final Map<String, String> values = {};
-  bool failReads = false;
-
-  @override
-  Future<String?> read({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (failReads) throw Exception('secure store unavailable');
-    return values[key];
-  }
-
-  @override
-  Future<void> write({
-    required String key,
-    required String? value,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (failReads) throw Exception('secure store unavailable');
-    if (value == null) {
-      values.remove(key);
-    } else {
-      values[key] = value;
-    }
-  }
-}
+import '../helpers/fake_secure_storage.dart';
 
 void main() {
   final key = List<int>.generate(32, (i) => i);
@@ -113,29 +74,144 @@ void main() {
     );
   });
 
-  test(
-    'device key survives a secure-store outage and is adopted back',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final storage = _FakeSecureStorage()..failReads = true;
+  group('SecureCircleKeyStore', () {
+    late SharedPreferences prefs;
+    late FakeSecureStorage storage;
 
-      final first = SecureCircleKeyStore(
-        storage: storage,
-        preferences: () async => prefs,
+    SecureCircleKeyStore store() =>
+        SecureCircleKeyStore(storage: storage, preferences: () async => prefs);
+
+    Future<void> seed(Map<String, Object> values) async {
+      SharedPreferences.setMockInitialValues(values);
+      prefs = await SharedPreferences.getInstance();
+      storage = FakeSecureStorage();
+    }
+
+    test('the app store never resets itself on Android errors', () {
+      expect(
+        SecureCircleKeyStore.defaultStorage.aOptions.toMap()['resetOnError'],
+        'false',
       );
-      final outageKey = await first.deviceKey();
+    });
+
+    test('creates one key under a fresh entry and reuses it', () async {
+      await seed({});
+      final keys = store();
+
+      final results = await Future.wait([
+        keys.keyForWriting(),
+        keys.keyForWriting(),
+      ]);
+      expect(results[0], results[1]);
+      expect(storage.writes, hasLength(1));
+      expect(
+        storage.writes.single,
+        isNot(SecureCircleKeyStore.legacyEntryName),
+      );
+
+      expect(await store().existingKey(), results[0]);
+      expect(await store().keyForWriting(), results[0]);
+      expect(storage.writes, hasLength(1));
+    });
+
+    test('reads the key stored before entries were named', () async {
+      await seed({});
+      final legacy = List<int>.generate(32, (i) => i * 3 % 256);
+      storage.values[SecureCircleKeyStore.legacyEntryName] = base64Url.encode(
+        legacy,
+      );
+
+      expect(await store().existingKey(), legacy);
+      expect(await store().keyForWriting(), legacy);
+      expect(storage.writes, isEmpty);
+    });
+
+    test(
+      'a missing key with an encrypted circle is reported, never replaced',
+      () async {
+        await seed({'circle_people_v1': 'enc:v1:a:b:c'});
+
+        await expectLater(
+          store().existingKey(),
+          throwsA(
+            isA<CircleKeyUnavailable>().having(
+              (e) => e.problem,
+              'problem',
+              CircleKeyProblem.missing,
+            ),
+          ),
+        );
+        await expectLater(
+          store().keyForWriting(),
+          throwsA(isA<CircleKeyUnavailable>()),
+        );
+        expect(storage.writes, isEmpty);
+        expect(prefs.getString('circle_device_key_fallback'), isNull);
+      },
+    );
+
+    test(
+      'a read error with an encrypted circle creates no key anywhere',
+      () async {
+        await seed({'circle_people_v1': 'enc:v1:a:b:c'});
+        storage.failReads = true;
+
+        await expectLater(
+          store().keyForWriting(),
+          throwsA(
+            isA<CircleKeyUnavailable>().having(
+              (e) => e.problem,
+              'problem',
+              CircleKeyProblem.unreadable,
+            ),
+          ),
+        );
+        expect(storage.writes, isEmpty);
+        expect(prefs.getString('circle_device_key_fallback'), isNull);
+        expect(prefs.getString('circle_device_key_name'), isNull);
+      },
+    );
+
+    test('a new key never overwrites an unreadable entry', () async {
+      await seed({});
+      storage.values[SecureCircleKeyStore.legacyEntryName] = 'old-key';
+      storage.unreadable.add(SecureCircleKeyStore.legacyEntryName);
+
+      await store().keyForWriting();
+
+      expect(storage.values[SecureCircleKeyStore.legacyEntryName], 'old-key');
+      expect(
+        storage.writes,
+        isNot(contains(SecureCircleKeyStore.legacyEntryName)),
+      );
+    });
+
+    test('without a secure store the key is kept in app storage, said so, and '
+        'moved into the secure store later', () async {
+      await seed({});
+      storage
+        ..failReads = true
+        ..failWrites = true;
+
+      final key = await store().keyForWriting();
       expect(prefs.getString('circle_device_key_fallback'), isNotNull);
-
-      storage.failReads = false;
-      final second = SecureCircleKeyStore(
-        storage: storage,
-        preferences: () async => prefs,
+      expect(
+        await SecureCircleKeyStore.keyKeptInAppStorage(prefs: prefs),
+        isTrue,
       );
+      expect(await store().existingKey(), key);
 
-      expect(await second.deviceKey(), outageKey);
-      expect(storage.values['circle_device_key'], isNotNull);
+      storage
+        ..failReads = false
+        ..failWrites = false;
+      expect(await store().existingKey(), key);
+      expect(storage.values.values, contains(base64Url.encode(key)));
       expect(prefs.getString('circle_device_key_fallback'), isNull);
-    },
-  );
+      expect(
+        await SecureCircleKeyStore.keyKeptInAppStorage(prefs: prefs),
+        isFalse,
+      );
+      expect(await store().existingKey(), key);
+    });
+  });
 }
