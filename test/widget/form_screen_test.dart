@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +9,8 @@ import 'package:circle/models/person.dart';
 import 'package:circle/providers/people_provider.dart';
 import 'package:circle/screens/form_screen.dart';
 import 'package:circle/theme/design_tokens.dart';
+
+import '../test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +27,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await settleFonts(tester);
   }
 
   CircleAvatar avatar(WidgetTester tester) =>
@@ -212,10 +213,13 @@ void main() {
     await tester.tap(find.byKey(const Key('form-save')));
     await tester.pumpAndSettle();
 
-    final prefs = await SharedPreferences.getInstance();
-    final saved = jsonDecode(prefs.getString('circle_people_v1')!) as List;
-    expect((saved.single as Map)['bYear'], 2021);
-    expect((saved.single as Map)['bMonth'], isNull);
+    final provider = Provider.of<PeopleProvider>(
+      tester.element(find.byType(MaterialApp)),
+      listen: false,
+    );
+    final saved = provider.people.single;
+    expect(saved.bYear, 2021);
+    expect(saved.bMonth, isNull);
 
     final person = Person(
       id: 2,

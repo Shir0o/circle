@@ -541,7 +541,7 @@ class _FormScreenState extends State<FormScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: tokens.accent),
+          borderSide: BorderSide(color: tokens.accentDeep),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
@@ -594,7 +594,7 @@ class _FormScreenState extends State<FormScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: tokens.accent),
+          borderSide: BorderSide(color: tokens.accentDeep),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
@@ -846,7 +846,7 @@ class _FormScreenState extends State<FormScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: tokens.accent),
+          borderSide: BorderSide(color: tokens.accentDeep),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),

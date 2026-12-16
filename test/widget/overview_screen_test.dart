@@ -10,6 +10,8 @@ import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/theme/design_tokens.dart';
 
+import '../test_helpers.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -48,6 +50,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(CircleApp(clock: Clock(() => fixed), prefs: prefs));
     await tester.pumpAndSettle();
+    await settleFonts(tester);
     await tester.tap(find.byKey(const Key('tab-overview')));
     await tester.pumpAndSettle();
   }

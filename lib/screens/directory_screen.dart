@@ -176,7 +176,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide(color: tokens.accent),
+                    borderSide: BorderSide(color: tokens.accentDeep),
                   ),
                 ),
               ),

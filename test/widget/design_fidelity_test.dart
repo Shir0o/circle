@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:circle/main.dart';
@@ -10,6 +9,8 @@ import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/theme/design_tokens.dart';
+
+import '../test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -38,8 +39,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
     await tester.pumpAndSettle();
-    await tester.runAsync(GoogleFonts.pendingFonts);
-    await tester.pumpAndSettle();
+    await settleFonts(tester);
   }
 
   testWidgets('heavy weights use the matching Nunito face, not faux bold', (
@@ -89,6 +89,7 @@ void main() {
     expect(find.text('Your circle is empty'), findsNothing);
 
     await tester.pumpAndSettle();
+    await settleFonts(tester);
     expect(find.text('Maya Chen'), findsOneWidget);
     expect(find.text('Your circle is empty'), findsNothing);
   });

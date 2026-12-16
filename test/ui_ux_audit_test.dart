@@ -12,6 +12,8 @@ import 'package:circle/screens/form_screen.dart';
 import 'package:circle/screens/main_screen.dart';
 import 'package:circle/screens/profile_screen.dart';
 
+import 'test_helpers.dart';
+
 /// UI/UX audit harness for the Circle app.
 ///
 /// Runs the real `CircleApp` (with seeded storage, a fixed clock and no network
@@ -131,6 +133,7 @@ Future<void> _pumpCircle(WidgetTester tester, _Variant variant) async {
 
   await tester.pumpWidget(CircleApp(clock: _clock, prefs: prefs));
   await tester.pumpAndSettle();
+  await settleFonts(tester);
 
   // Prove the harness (not the app default) drives the profile under test.
   final context = tester.element(find.byType(MainScreen));

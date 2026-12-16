@@ -129,7 +129,7 @@ class _CircleTabBar extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: tokens.accent,
+                  color: tokens.accentDeep,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
