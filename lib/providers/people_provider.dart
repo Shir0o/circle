@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/clock.dart';
 import '../models/life_stage.dart';
@@ -50,18 +50,18 @@ class PeopleProvider extends ChangeNotifier {
     final prefs = _prefs ?? await SharedPreferences.getInstance();
 
     final jsonString = prefs.getString(_storageKey);
+    var migrated = false;
     if (jsonString != null && jsonString.isNotEmpty) {
-      var migrated = false;
       try {
         String decodedJson;
-        if (CircleCrypto.isEncrypted(jsonString)) {
+        final encrypted = CircleCrypto.isEncrypted(jsonString);
+        if (encrypted) {
           decodedJson = await CircleCrypto.decrypt(
             jsonString,
             await _keyStore.deviceKey(),
           );
         } else {
           decodedJson = jsonString;
-          migrated = true;
         }
         final decoded = jsonDecode(decodedJson);
         if (decoded is! List) {
@@ -70,15 +70,7 @@ class PeopleProvider extends ChangeNotifier {
         _people = decoded
             .map((e) => Person.fromJson(e as Map<String, dynamic>))
             .toList();
-        if (migrated) {
-          // Legacy plaintext storage is upgraded to an encrypted envelope at
-          // the next opportunity without ever leaving the original readable.
-          try {
-            await _persist();
-          } on Object {
-            // A failed upgrade keeps the in-memory data; the next save retries.
-          }
-        }
+        migrated = !encrypted;
       } catch (_) {
         // Preserve the raw payload under a backup key; start empty and never
         // overwrite the original key on read.
@@ -92,6 +84,17 @@ class PeopleProvider extends ChangeNotifier {
 
     _isInitialized = true;
     notifyListeners();
+
+    if (migrated) {
+      // Legacy plaintext storage is upgraded to an encrypted envelope at the
+      // next opportunity without ever leaving the original readable. The
+      // people are already in memory, so the upgrade never delays first paint.
+      try {
+        await _persist();
+      } on Object {
+        // A failed upgrade keeps the in-memory data; the next save retries.
+      }
+    }
   }
 
   Future<void> _persist() async {
@@ -144,8 +147,8 @@ class PeopleProvider extends ChangeNotifier {
       _people.add(person);
     }
     _selectedPerson = person;
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 
   Future<void> deletePerson(int id) async {
@@ -153,8 +156,8 @@ class PeopleProvider extends ChangeNotifier {
     if (_selectedPerson?.id == id) {
       _selectedPerson = null;
     }
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 
   /// Apply queued MCP changes. MCP never edits Circle directly; the app does,
@@ -224,8 +227,8 @@ class PeopleProvider extends ChangeNotifier {
             .firstOrNull;
         _selectedPerson = updated;
       }
-      await _persist();
       notifyListeners();
+      await _persist();
     }
     return McpApplyResult(appliedIds: applied, skippedIds: skipped);
   }
@@ -239,8 +242,8 @@ class PeopleProvider extends ChangeNotifier {
         !_people.any((person) => person.id == _selectedPerson!.id)) {
       _selectedPerson = null;
     }
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 
   /// Remove every local person and the stored payloads (consumer deletion).

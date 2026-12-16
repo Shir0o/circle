@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +9,8 @@ import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/providers/people_provider.dart';
 import 'package:circle/screens/settings_screen.dart';
+
+import '../test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,8 +22,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
     await tester.pumpAndSettle();
-    await tester.runAsync(GoogleFonts.pendingFonts);
-    await tester.pumpAndSettle();
+    await settleFonts(tester);
 
     await tester.tap(find.byKey(const Key('tab-overview')));
     await tester.pumpAndSettle();
@@ -39,8 +39,7 @@ void main() {
 
     await tester.tap(find.text('View'));
     await tester.pumpAndSettle();
-    await tester.runAsync(GoogleFonts.pendingFonts);
-    await tester.pumpAndSettle();
+    await settleFonts(tester);
 
     expect(find.text('Notice at Collection'), findsOneWidget);
     expect(find.textContaining('CCPA/CPRA'), findsOneWidget);
@@ -72,6 +71,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await settleFonts(tester);
 
     await tester.scrollUntilVisible(
       find.text('Delete all local data'),

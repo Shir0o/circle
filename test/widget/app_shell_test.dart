@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,6 +9,8 @@ import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/screens/form_screen.dart';
+
+import '../test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +34,13 @@ void main() {
     return SharedPreferences.getInstance();
   }
 
-  const accent = Color(0xFFFF6B4A);
+  Future<void> pumpApp(WidgetTester tester, SharedPreferences prefs) async {
+    await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
+    await tester.pumpAndSettle();
+    await settleFonts(tester);
+  }
+
+  const accentDeep = Color(0xFFB15035);
 
   const accentBg = Color(0xFFFFEEE8);
 
@@ -49,8 +57,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
-      await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
-      await tester.pumpAndSettle();
+      await pumpApp(tester, prefs);
 
       expect(find.byKey(const Key('circle-tab-bar')), findsOneWidget);
       for (final id in ['directory', 'overview', 'add']) {
@@ -75,7 +82,7 @@ void main() {
       // none of its own.
       expect(find.bySemanticsLabel('Add person'), findsNothing);
 
-      // Add is a round accent button.
+      // Add is a round deep-accent button.
       final add = tester.widget<Container>(
         find.descendant(
           of: find.byKey(const Key('tab-add')),
@@ -83,7 +90,7 @@ void main() {
         ),
       );
       final addDecoration = add.decoration! as BoxDecoration;
-      expect(addDecoration.color, accent);
+      expect(addDecoration.color, accentDeep);
       expect(addDecoration.shape, BoxShape.circle);
     },
   );
@@ -92,8 +99,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
-    await tester.pumpAndSettle();
+    await pumpApp(tester, prefs);
 
     await tester.tap(find.byKey(const Key('tab-overview')));
     await tester.pumpAndSettle();
@@ -116,8 +122,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
-    await tester.pumpAndSettle();
+    await pumpApp(tester, prefs);
 
     expect(find.byKey(const Key('tab-birthdays')), findsNothing);
     expect(find.bySemanticsLabel('Birthdays'), findsNothing);
@@ -129,8 +134,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
-    await tester.pumpAndSettle();
+    await pumpApp(tester, prefs);
 
     // Move to a non-default tab first.
     await tester.tap(find.byKey(const Key('tab-overview')));
@@ -158,8 +162,7 @@ void main() {
     ];
     final prefs = await prefsWith(people);
 
-    await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
-    await tester.pumpAndSettle();
+    await pumpApp(tester, prefs);
 
     // On a tab screen the bar is visible.
     expect(find.byKey(const Key('circle-tab-bar')), findsOneWidget);
@@ -186,8 +189,7 @@ void main() {
     ];
     final prefs = await prefsWith(people);
 
-    await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
-    await tester.pumpAndSettle();
+    await pumpApp(tester, prefs);
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.system);

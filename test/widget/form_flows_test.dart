@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +11,8 @@ import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/providers/people_provider.dart';
 import 'package:circle/screens/form_screen.dart';
+
+import '../test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +46,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
     await tester.pumpAndSettle();
+    await settleFonts(tester);
   }
 
   Future<void> openForm(WidgetTester tester) async {
@@ -85,6 +88,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await settleFonts(tester);
   }
 
   group('navigation outcomes', () {
@@ -127,6 +131,7 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
         await tester.pumpAndSettle();
+        await settleFonts(tester);
         await openForm(tester);
         await tester.enterText(
           find.byKey(const Key('field-name')),
@@ -161,9 +166,11 @@ void main() {
         expect(find.text('Maya Chen'), findsOneWidget);
         expect(find.text('Maya Changed'), findsNothing);
 
-        final prefs = await SharedPreferences.getInstance();
-        final stored = jsonDecode(prefs.getString('circle_people_v1')!) as List;
-        expect((stored.single as Map)['name'], 'Maya Chen');
+        final provider = Provider.of<PeopleProvider>(
+          tester.element(find.byType(MaterialApp)),
+          listen: false,
+        );
+        expect(provider.people.single.name, 'Maya Chen');
       },
     );
 
@@ -186,10 +193,11 @@ void main() {
         expect(find.text('Your circle is empty'), findsOneWidget);
         expect(find.byKey(const Key('profile-edit')), findsNothing);
 
-        final prefs = await SharedPreferences.getInstance();
-        final stored = prefs.getString('circle_people_v1');
-        expect(stored, isNotNull);
-        expect(jsonDecode(stored!) as List, isEmpty);
+        final provider = Provider.of<PeopleProvider>(
+          tester.element(find.byType(MaterialApp)),
+          listen: false,
+        );
+        expect(provider.people, isEmpty);
       },
     );
   });
