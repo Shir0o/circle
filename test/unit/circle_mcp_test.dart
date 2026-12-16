@@ -13,11 +13,16 @@ import 'package:circle/services/circle_mcp.dart';
 class _FixedKeyStore implements CircleKeyStore {
   const _FixedKeyStore();
 
-  @override
-  Future<List<int>> existingKey() async => List<int>.generate(32, (i) => i);
+  static final List<int> _key = List<int>.generate(32, (i) => i);
 
   @override
-  Future<List<int>> keyForWriting() async => List<int>.generate(32, (i) => i);
+  Future<List<int>> keyFor(String envelope, {bool fresh = false}) async => _key;
+
+  @override
+  Future<List<int>> keyForWriting() async => _key;
+
+  @override
+  Future<void> deleteAllKeys() async {}
 }
 
 void main() {
@@ -173,7 +178,7 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final stored = prefs.getString('circle_mcp_sync_token')!;
 
-        expect(stored, startsWith('enc:v1:'));
+        expect(stored, startsWith('enc:v2:'));
         expect(stored, isNot(contains('sync-secret')));
 
         final settings = await CircleMcpStore.read(keyStore: keyStore);
@@ -192,7 +197,7 @@ void main() {
       expect(settings.token, 'legacy-secret');
       final prefs = await SharedPreferences.getInstance();
       final stored = prefs.getString('circle_mcp_sync_token')!;
-      expect(stored, startsWith('enc:v1:'));
+      expect(stored, startsWith('enc:v2:'));
       expect(stored, isNot(contains('legacy-secret')));
     });
 
@@ -204,6 +209,7 @@ void main() {
       final settings = await CircleMcpStore.read(keyStore: keyStore);
       expect(settings.token, '');
       expect(settings.isConfigured, isFalse);
+      expect(settings.tokenUnreadable, isTrue);
     });
 
     test('clear removes the URL, token, and publish marker', () async {

@@ -46,4 +46,33 @@ class FakeSecureStorage extends FlutterSecureStorage {
       values[key] = value;
     }
   }
+
+  @override
+  Future<Map<String, String>> readAll({
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (failReads || unreadable.isNotEmpty) {
+      throw Exception('secure store unavailable');
+    }
+    return Map.of(values);
+  }
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (failWrites) throw Exception('secure store unavailable');
+    values.remove(key);
+  }
 }

@@ -19,10 +19,18 @@ const String circleMcpUrlHint = defaultCircleMcpUrl == ''
     : defaultCircleMcpUrl;
 
 class CircleMcpSettings {
-  const CircleMcpSettings({required this.url, required this.token});
+  const CircleMcpSettings({
+    required this.url,
+    required this.token,
+    this.tokenUnreadable = false,
+  });
 
   final String url;
   final String token;
+
+  /// A token is saved but no key on this device opens it (for example after
+  /// Start fresh made a new key). It has to be entered again.
+  final bool tokenUnreadable;
 
   bool get isConfigured => url.trim().isNotEmpty && token.trim().isNotEmpty;
 }
@@ -46,13 +54,15 @@ class CircleMcpStore {
     final stored = prefs.getString(_tokenKey) ?? '';
     final keys = keyStore ?? SecureCircleKeyStore.instance;
     var token = stored;
+    var unreadable = false;
     if (CircleCrypto.isEncrypted(stored)) {
       try {
-        token = await CircleCrypto.decrypt(stored, await keys.existingKey());
+        token = await CircleCrypto.decrypt(stored, await keys.keyFor(stored));
       } on Object catch (error) {
         // Treated as not set; entering the token again replaces it.
         debugPrint('Circle MCP: could not read the saved sync token ($error)');
         token = '';
+        unreadable = true;
       }
     } else if (stored.isNotEmpty) {
       // Legacy plaintext token: replace it with an encrypted copy once that
@@ -68,7 +78,11 @@ class CircleMcpStore {
         debugPrint('Circle MCP: could not encrypt the sync token yet ($error)');
       }
     }
-    return CircleMcpSettings(url: url, token: token);
+    return CircleMcpSettings(
+      url: url,
+      token: token,
+      tokenUnreadable: unreadable,
+    );
   }
 
   static Future<void> write({

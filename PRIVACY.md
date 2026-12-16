@@ -36,10 +36,14 @@ Privacy & data → Privacy policy & notice**.
   the key in its own site storage), the key is kept in the app's own storage
   next to your data. That only keeps your circle from casual view; the app's
   **Privacy & data** screen says when this applies to your device.
-- **If the key cannot be read:** Circle never replaces your saved circle or
-  makes a new key over it. It shows a recovery screen with **Try again** and
-  **Start fresh**. Start fresh sets the locked circle aside on the device (it
-  is not deleted) and starts empty or from a passphrase backup.
+- **If the key cannot be read:** Circle does not change or replace your
+  saved circle, and does not switch it to another key. It shows a recovery
+  screen with **Try again**, **Start fresh** and **Delete all local data**.
+  Start fresh sets the locked circle aside on the device (it is not deleted)
+  and starts empty or from a backup file (passphrase-encrypted, or an older
+  unencrypted one); a new key is made only then. If a key on the device later
+  opens a set-aside copy, Circle offers it back under **Settings → Recovered
+  data**; copies no key opens are listed as such.
 - **Android backup:** Circle's app data is excluded from Android cloud backup
   and device-to-device transfer, because its key stays in the phone's
   Keystore and cannot travel with it. To move your circle to a new phone, save
@@ -74,8 +78,9 @@ Local data stays on your device until you delete it. You can:
 
 - edit or delete any person from their profile;
 - delete all local data under **Settings → Privacy & data → Delete all local
-  data**, which removes everyone in your circle, any locked circle set aside
-  by Start fresh, and the saved MCP endpoint and sync token from the device;
+  data** (also on the recovery screen), which removes everyone in your
+  circle, any locked or set-aside copies of it, the keys that encrypt them,
+  and the saved MCP endpoint and sync token from the device;
 - export an encrypted copy of your circle before deleting it.
 
 To stop MCP sharing, delete the saved MCP credentials in Circle and remove the

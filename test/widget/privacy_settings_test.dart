@@ -72,6 +72,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.runAsync(GoogleFonts.pendingFonts);
+    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.text('Delete all local data'),
@@ -83,6 +85,14 @@ void main() {
     expect(find.text('Delete all local data?'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    // Deleting also removes the keys from the secure store, which answers
+    // outside the test's fake time: let real time pass between frames.
+    for (var i = 0; i < 50 && provider.people.isNotEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
 
     expect(provider.people, isEmpty);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -60,13 +61,19 @@ class PrivacyScreen extends StatelessWidget {
                 child: _card(
                   tokens,
                   title: 'Not fully protected on this device',
-                  body:
-                      'This device’s secure key store is not available to '
-                      'Circle, so the encryption key is kept in the app’s own '
-                      'storage, next to your data. That keeps your circle '
-                      'from casual view only: anyone who can read Circle’s '
-                      'app files can unlock it. Protect this device with a '
-                      'lock and keep a passphrase backup.',
+                  body: kIsWeb
+                      ? 'In a browser, the key that encrypts your circle is '
+                            'kept in this site’s storage, next to your data. '
+                            'That keeps your circle from casual view only: '
+                            'anyone who can read this browser’s site data can '
+                            'unlock it. Keep a passphrase backup.'
+                      : 'This device’s secure key store is not available to '
+                            'Circle, so the encryption key is kept in the '
+                            'app’s own storage, next to your data. That keeps '
+                            'your circle from casual view only: anyone who can '
+                            'read Circle’s app files can unlock it. Protect '
+                            'this device with a lock and keep a passphrase '
+                            'backup.',
                 ),
               );
             },

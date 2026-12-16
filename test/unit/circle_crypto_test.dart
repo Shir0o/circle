@@ -74,9 +74,24 @@ void main() {
     );
   });
 
+  test('envelopes name their key and old v1 envelopes still open', () async {
+    final encrypted = await CircleCrypto.encrypt('secret', key);
+    final id = await CircleCrypto.keyIdOf(key);
+
+    expect(encrypted, startsWith('enc:v2:$id:'));
+    expect(CircleCrypto.keyIdIn(encrypted), id);
+
+    final v1 = 'enc:v1:${encrypted.substring('enc:v2:$id:'.length)}';
+    expect(CircleCrypto.keyIdIn(v1), isNull);
+    expect(CircleCrypto.isDeviceEncrypted(v1), isTrue);
+    expect(await CircleCrypto.decrypt(v1, key), 'secret');
+  });
+
   group('SecureCircleKeyStore', () {
     late SharedPreferences prefs;
     late FakeSecureStorage storage;
+    final k1 = List<int>.generate(32, (i) => i);
+    final k2 = List<int>.generate(32, (i) => 255 - i);
 
     SecureCircleKeyStore store() =>
         SecureCircleKeyStore(storage: storage, preferences: () async => prefs);
@@ -108,31 +123,31 @@ void main() {
         storage.writes.single,
         isNot(SecureCircleKeyStore.legacyEntryName),
       );
-
-      expect(await store().existingKey(), results[0]);
       expect(await store().keyForWriting(), results[0]);
       expect(storage.writes, hasLength(1));
     });
 
-    test('reads the key stored before entries were named', () async {
+    test('finds the key that opens a v1 envelope, including the legacy '
+        'entry', () async {
       await seed({});
-      final legacy = List<int>.generate(32, (i) => i * 3 % 256);
       storage.values[SecureCircleKeyStore.legacyEntryName] = base64Url.encode(
-        legacy,
+        k1,
       );
+      final v2 = await CircleCrypto.encrypt('x', k1);
+      final v1 = 'enc:v1:${v2.split(':').sublist(3).join(':')}';
 
-      expect(await store().existingKey(), legacy);
-      expect(await store().keyForWriting(), legacy);
+      expect(await store().keyFor(v1), k1);
+      expect(await store().keyFor(v2), k1);
       expect(storage.writes, isEmpty);
     });
 
     test(
       'a missing key with an encrypted circle is reported, never replaced',
       () async {
-        await seed({'circle_people_v1': 'enc:v1:a:b:c'});
+        await seed({'circle_people_v1': await CircleCrypto.encrypt('x', k1)});
 
         await expectLater(
-          store().existingKey(),
+          store().keyForWriting(),
           throwsA(
             isA<CircleKeyUnavailable>().having(
               (e) => e.problem,
@@ -140,10 +155,6 @@ void main() {
               CircleKeyProblem.missing,
             ),
           ),
-        );
-        await expectLater(
-          store().keyForWriting(),
-          throwsA(isA<CircleKeyUnavailable>()),
         );
         expect(storage.writes, isEmpty);
         expect(prefs.getString('circle_device_key_fallback'), isNull);
@@ -153,7 +164,8 @@ void main() {
     test(
       'a read error with an encrypted circle creates no key anywhere',
       () async {
-        await seed({'circle_people_v1': 'enc:v1:a:b:c'});
+        await seed({'circle_people_v1': await CircleCrypto.encrypt('x', k1)});
+        storage.values['circle_device_key_a'] = base64Url.encode(k1);
         storage.failReads = true;
 
         await expectLater(
@@ -168,9 +180,67 @@ void main() {
         );
         expect(storage.writes, isEmpty);
         expect(prefs.getString('circle_device_key_fallback'), isNull);
-        expect(prefs.getString('circle_device_key_name'), isNull);
       },
     );
+
+    test('scenario D: a read error never switches an encrypted circle to the '
+        'fallback key', () async {
+      // The circle is under K1 in the secure store; a stale fallback K2 sits
+      // in preferences.
+      await seed({
+        'circle_people_v1': await CircleCrypto.encrypt('x', k1),
+        'circle_device_key_fallback': base64Url.encode(k2),
+        'circle_device_key_name': 'circle_device_key_a',
+      });
+      storage.values['circle_device_key_a'] = base64Url.encode(k1);
+
+      // Fresh session, store briefly unreadable: no key rather than K2.
+      storage.failReads = true;
+      await expectLater(
+        store().keyForWriting(),
+        throwsA(isA<CircleKeyUnavailable>()),
+      );
+
+      // A session that already proved K1 keeps using it.
+      storage.failReads = false;
+      final keys = store();
+      expect(await keys.keyFor(prefs.getString('circle_people_v1')!), k1);
+      storage.failReads = true;
+      expect(await keys.keyForWriting(), k1);
+    });
+
+    test('scenario A: a circle saved under the fallback key opens after the '
+        'secure store recovers', () async {
+      // Start fresh during an outage: no circle, secure store down, so the
+      // new circle is saved under a fallback key K2.
+      await seed({'circle_device_key_name': 'circle_device_key_a'});
+      storage.values['circle_device_key_a'] = base64Url.encode(k1);
+      storage
+        ..failReads = true
+        ..failWrites = true;
+      final fallback = await store().keyForWriting();
+      expect(fallback, isNot(k1));
+      await prefs.setString(
+        'circle_people_v1',
+        await CircleCrypto.encrypt('new circle', fallback),
+      );
+
+      // The store recovers and K1 reads again: the circle still opens with
+      // K2, which moves into the secure store; writes keep using K2.
+      storage
+        ..failReads = false
+        ..failWrites = false;
+      final keys = store();
+      final circle = prefs.getString('circle_people_v1')!;
+      expect(await keys.keyFor(circle), fallback);
+      expect(await keys.keyForWriting(), fallback);
+      expect(prefs.getString('circle_device_key_fallback'), isNull);
+      expect(await store().keyFor(circle), fallback);
+      expect(
+        await SecureCircleKeyStore.keyKeptInAppStorage(prefs: prefs),
+        isFalse,
+      );
+    });
 
     test('a new key never overwrites an unreadable entry', () async {
       await seed({});
@@ -186,32 +256,37 @@ void main() {
       );
     });
 
-    test('without a secure store the key is kept in app storage, said so, and '
-        'moved into the secure store later', () async {
+    test('without a secure store the key is kept in app storage and said '
+        'so', () async {
       await seed({});
       storage
         ..failReads = true
         ..failWrites = true;
 
-      final key = await store().keyForWriting();
+      await store().keyForWriting();
+
       expect(prefs.getString('circle_device_key_fallback'), isNotNull);
       expect(
         await SecureCircleKeyStore.keyKeptInAppStorage(prefs: prefs),
         isTrue,
       );
-      expect(await store().existingKey(), key);
+    });
 
-      storage
-        ..failReads = false
-        ..failWrites = false;
-      expect(await store().existingKey(), key);
-      expect(storage.values.values, contains(base64Url.encode(key)));
+    test('deleteAllKeys removes every key entry and the fallback', () async {
+      await seed({
+        'circle_device_key_fallback': base64Url.encode(k2),
+        'circle_device_key_name': 'circle_device_key_a',
+      });
+      storage.values
+        ..['circle_device_key'] = base64Url.encode(k1)
+        ..['circle_device_key_a'] = base64Url.encode(k1)
+        ..['unrelated'] = 'kept';
+
+      await store().deleteAllKeys();
+
+      expect(storage.values.keys, ['unrelated']);
       expect(prefs.getString('circle_device_key_fallback'), isNull);
-      expect(
-        await SecureCircleKeyStore.keyKeptInAppStorage(prefs: prefs),
-        isFalse,
-      );
-      expect(await store().existingKey(), key);
+      expect(prefs.getString('circle_device_key_name'), isNull);
     });
   });
 }

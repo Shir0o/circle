@@ -57,6 +57,40 @@ void main() {
     },
   );
 
+  testWidgets('Delete all local data is reachable from the recovery screen', (
+    tester,
+  ) async {
+    const locked = 'enc:v1:AAAA:BBBB:CCCC';
+    SharedPreferences.setMockInitialValues({
+      'circle_people_v1': locked,
+      'circle_people_v1_locked_1': locked,
+      'circle_mcp_sync_token': 'enc:v1:DDDD:EEEE:FFFF',
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await settle(tester);
+    expect(find.textContaining('can’t be opened with any key'), findsOneWidget);
+
+    await tester.tap(find.text('Delete all local data…'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('locked or set-aside copies'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await settle(tester);
+
+    expect(find.text('Circle can’t open your data'), findsNothing);
+    expect(prefs.getString('circle_people_v1'), isNull);
+    expect(prefs.getString('circle_people_v1_locked_1'), isNull);
+    expect(prefs.getString('circle_mcp_sync_token'), isNull);
+  });
+
   testWidgets('the Privacy screen says when the key is kept in app storage', (
     tester,
   ) async {
