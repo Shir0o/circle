@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.9.0](https://github.com/Shir0o/circle/compare/v1.8.2...v1.9.0) (2026-12-16)
+
+
+### Features
+
+* **privacy:** add privacy policy, encrypt local data, rate-limit /authorize (closes [#82](https://github.com/Shir0o/circle/issues/82)) ([#86](https://github.com/Shir0o/circle/issues/86)) ([a2d0d31](https://github.com/Shir0o/circle/commit/a2d0d31ee053a97b67c0fd4e8d830c768ef223c9))
+
+
+### Bug Fixes
+
+* **privacy:** move MCP Worker URL out of tracked files ([#84](https://github.com/Shir0o/circle/issues/84)) ([46c39bf](https://github.com/Shir0o/circle/commit/46c39bfa081eda495bad0774acd1306fb1150045))
+
 ## [1.8.2](https://github.com/Shir0o/circle/compare/v1.8.1...v1.8.2) (2026-12-15)
 
 
