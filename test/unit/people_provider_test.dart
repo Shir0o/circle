@@ -166,7 +166,14 @@ void main() {
     test('clearAll removes people and stored payloads', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
-      final provider = PeopleProvider(prefs: prefs, clock: clock);
+      final provider = PeopleProvider(
+        prefs: prefs,
+        clock: clock,
+        keyStore: SecureCircleKeyStore(
+          storage: FakeSecureStorage(),
+          preferences: () async => prefs,
+        ),
+      );
       await provider.init();
       await provider.savePerson(person(id: 1, name: 'Maya Chen'));
 
@@ -381,7 +388,7 @@ void main() {
       final copy = reopened.recoverableCopies.single;
       expect(copy.people.map((p) => p.name), ['Old Circle']);
 
-      expect(await reopened.mergeCopy(copy), 1);
+      expect((await reopened.mergeCopy(copy)).add.length, 1);
       expect(reopened.people.map((p) => p.name), [
         'Diego Morales',
         'Old Circle',
@@ -534,31 +541,196 @@ void main() {
       expect(noKey.unopenableCopies, 1);
     });
 
-    test(
-      'merging a recovered copy adds only people not in the circle',
-      () async {
-        final copy = CircleCrypto.encrypt(
-          peopleJson([
-            person(id: 1, name: 'Maya Changed'),
-            person(id: 3, name: 'Sofia Reyes'),
-          ]),
-          keyA,
-        );
-        await seed({
-          'circle_people_v1': await encryptedCircle(keyA),
-          'circle_people_v1_locked_1': await copy,
-        });
-        storeKey('circle_device_key', keyA);
-        final provider = await open();
+    test('E: two saves at once both land, in memory and on disk', () async {
+      await seed({'circle_people_v1': await encryptedCircle(keyA)});
+      storeKey('circle_device_key', keyA);
+      final provider = await open();
 
-        expect(await provider.mergeCopy(provider.recoverableCopies.single), 1);
+      await Future.wait([
+        provider.savePerson(person(id: 2, name: 'Diego Morales')),
+        provider.savePerson(person(id: 3, name: 'Sofia Reyes')),
+      ]);
+
+      const all = ['Maya Chen', 'Diego Morales', 'Sofia Reyes'];
+      expect(provider.people.map((p) => p.name), all);
+      expect((await open()).people.map((p) => p.name), all);
+    });
+
+    test('E: a save, a delete and an MCP change at once all land', () async {
+      await seed({'circle_people_v1': await encryptedCircle(keyA)});
+      storeKey('circle_device_key', keyA);
+      final provider = await open();
+
+      await Future.wait<Object?>([
+        provider.savePerson(person(id: 2, name: 'Diego Morales')),
+        provider.deletePerson(1),
+        provider.savePerson(person(id: 3, name: 'Sofia Reyes')),
+      ]);
+
+      const left = ['Diego Morales', 'Sofia Reyes'];
+      expect(provider.people.map((p) => p.name), left);
+      expect((await open()).people.map((p) => p.name), left);
+    });
+
+    test(
+      'E: a failed write does not stop the writes queued after it',
+      () async {
+        final flaky = _FlakyKeyStore()..fail = false;
+        await seed({
+          'circle_people_v1': await CircleCrypto.encrypt(
+            peopleJson([person(id: 1, name: 'Maya Chen')]),
+            flaky.key,
+          ),
+        });
+        final provider = await open(flaky);
+
+        flaky.fail = true;
+        final failed = provider.savePerson(
+          person(id: 2, name: 'Diego Morales'),
+        );
+        await expectLater(failed, throwsA(isA<CircleKeyUnavailable>()));
+        flaky.fail = false;
+        await provider.savePerson(person(id: 3, name: 'Sofia Reyes'));
+
         expect(provider.people.map((p) => p.name), [
           'Maya Chen',
           'Sofia Reyes',
         ]);
-        expect(setAside(), isEmpty);
       },
     );
+
+    test('F: merging keeps both people when an id clashes, counts each kind, '
+        'and only then removes the copy', () async {
+      final copy = CircleCrypto.encrypt(
+        peopleJson([
+          person(id: 1, name: 'Maya Chen'),
+          person(id: 2, name: 'Diego Changed'),
+          person(id: 3, name: 'Sofia Reyes'),
+        ]),
+        keyA,
+      );
+      await seed({
+        'circle_people_v1': await CircleCrypto.encrypt(
+          peopleJson([
+            person(id: 1, name: 'Maya Chen'),
+            person(id: 2, name: 'Diego Morales'),
+          ]),
+          keyA,
+        ),
+        'circle_people_v1_locked_1': await copy,
+      });
+      storeKey('circle_device_key', keyA);
+      final provider = await open();
+
+      final plan = provider.planMerge(provider.recoverableCopies.single);
+      expect(plan.add.map((p) => p.name), ['Diego Changed', 'Sofia Reyes']);
+      expect(plan.identical, 1);
+      expect(plan.renumbered, 1);
+
+      final done = await provider.mergeCopy(provider.recoverableCopies.single);
+      expect(done.add.length, 2);
+      const merged = [
+        'Maya Chen',
+        'Diego Morales',
+        'Diego Changed',
+        'Sofia Reyes',
+      ];
+      expect(provider.people.map((p) => p.name), merged);
+      expect(provider.people.map((p) => p.id).toSet(), hasLength(4));
+      expect(
+        provider.people.firstWhere((p) => p.name == 'Diego Morales').id,
+        2,
+      );
+      expect(setAside(), isEmpty);
+      expect((await open()).people.map((p) => p.name), merged);
+    });
+
+    test('F: a failed merge keeps the copy', () async {
+      final flaky = _FlakyKeyStore()..fail = false;
+      await seed({
+        'circle_people_v1': await CircleCrypto.encrypt(
+          peopleJson([person(id: 1, name: 'Maya Chen')]),
+          flaky.key,
+        ),
+        'circle_people_v1_locked_1': await CircleCrypto.encrypt(
+          peopleJson([person(id: 1, name: 'Maya Changed')]),
+          flaky.key,
+        ),
+      });
+      final provider = await open(flaky);
+      final copy = provider.recoverableCopies.single;
+
+      flaky.fail = true;
+      await expectLater(provider.mergeCopy(copy), throwsA(anything));
+
+      expect(provider.people.map((p) => p.name), ['Maya Chen']);
+      expect(setAside(), ['circle_people_v1_locked_1']);
+    });
+
+    test('G: restoring a copy while the circle is open sets the circle aside '
+        'first', () async {
+      await seed({
+        'circle_people_v1': await encryptedCircle(keyA, 'Current Person'),
+        'circle_people_v1_locked_1': await encryptedCircle(keyA, 'Old Circle'),
+      });
+      storeKey('circle_device_key', keyA);
+      final provider = await open();
+      expect(provider.isLocked, isFalse);
+
+      await provider.restoreCopy(provider.recoverableCopies.single);
+
+      expect(provider.people.map((p) => p.name), ['Old Circle']);
+      expect(provider.recoverableCopies.single.people.map((p) => p.name), [
+        'Current Person',
+      ]);
+      final reopened = await open();
+      expect(reopened.people.map((p) => p.name), ['Old Circle']);
+      expect(reopened.recoverableCopies.single.people.map((p) => p.name), [
+        'Current Person',
+      ]);
+    });
+
+    test('G: a failed restore leaves the open circle in place', () async {
+      final flaky = _FlakyKeyStore()..fail = false;
+      final current = await CircleCrypto.encrypt(
+        peopleJson([person(id: 1, name: 'Current Person')]),
+        flaky.key,
+      );
+      await seed({
+        'circle_people_v1': current,
+        'circle_people_v1_locked_1': await CircleCrypto.encrypt(
+          peopleJson([person(id: 1, name: 'Old Circle')]),
+          flaky.key,
+        ),
+      });
+      final provider = await open(flaky);
+
+      flaky.fail = true;
+      await expectLater(
+        provider.restoreCopy(provider.recoverableCopies.single),
+        throwsA(anything),
+      );
+
+      expect(provider.people.map((p) => p.name), ['Current Person']);
+      expect(prefs.getString('circle_people_v1'), current);
+      expect(setAside(), ['circle_people_v1_locked_1']);
+    });
+
+    test('clearAll still clears the circle when keys cannot be removed, and '
+        'says so', () async {
+      await seed({'circle_people_v1': await encryptedCircle(keyA)});
+      storeKey('circle_device_key', keyA);
+      final provider = await open();
+      storage.failReads = true;
+
+      await expectLater(
+        provider.clearAll(),
+        throwsA(isA<CircleKeyUnavailable>()),
+      );
+
+      expect(provider.people, isEmpty);
+      expect(prefs.getString('circle_people_v1'), isNull);
+    });
 
     test('clearAll removes set-aside copies and every key', () async {
       await seed({'circle_people_v1': await encryptedCircle(keyA)});

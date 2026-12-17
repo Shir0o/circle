@@ -11,6 +11,8 @@ import 'package:circle/models/person.dart';
 import 'package:circle/providers/people_provider.dart';
 import 'package:circle/screens/settings_screen.dart';
 
+import '../test_helpers.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -57,6 +59,7 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     late PeopleProvider provider;
+    useEmptySecureStore();
     await tester.runAsync(() async {
       provider = PeopleProvider(prefs: prefs, clock: clock);
       await provider.init();

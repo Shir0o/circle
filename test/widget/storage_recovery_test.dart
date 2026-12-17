@@ -89,6 +89,8 @@ void main() {
     expect(prefs.getString('circle_people_v1'), isNull);
     expect(prefs.getString('circle_people_v1_locked_1'), isNull);
     expect(prefs.getString('circle_mcp_sync_token'), isNull);
+    // This device has no readable key store, so keys may remain: say so.
+    expect(find.textContaining('key store could not be read'), findsOneWidget);
   });
 
   testWidgets('the Privacy screen says when the key is kept in app storage', (

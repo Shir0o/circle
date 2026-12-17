@@ -17,6 +17,21 @@ enum PeopleSort { name, recent }
 /// Why a stored, encrypted circle could not be opened.
 enum CircleStorageProblem { keyMissing, keyUnreadable, cannotDecrypt }
 
+/// What merging a recovered copy adds: people whose id is new, plus people
+/// whose id clashes with someone different (under a new id). People
+/// identical to someone in the circle are counted, not added twice.
+class MergePlan {
+  const MergePlan._(
+    this.add, {
+    required this.identical,
+    required this.renumbered,
+  });
+
+  final List<Person> add;
+  final int identical;
+  final int renumbered;
+}
+
 /// An earlier copy of a circle that can be opened and restored or merged.
 class RecoverableCircle {
   const RecoverableCircle._(this.key, this.people);
@@ -44,6 +59,7 @@ class PeopleProvider extends ChangeNotifier {
   bool _isInitialized = false;
   CircleStorageProblem? _problem;
   Future<void>? _loading;
+  Future<void> _writes = Future<void>.value();
   List<RecoverableCircle> _recoverable = [];
   int _unopenableCopies = 0;
 
@@ -91,6 +107,7 @@ class PeopleProvider extends ChangeNotifier {
 
     var people = <Person>[];
     CircleStorageProblem? problem;
+    String? plaintext;
     final stored = prefs.getString(_storageKey);
     if (stored == null || stored.isEmpty) {
       // First run: stay empty, nothing is written until the first save.
@@ -101,7 +118,7 @@ class PeopleProvider extends ChangeNotifier {
     } else {
       try {
         people = _decodePeople(stored);
-        await _encryptPlaintext(prefs, stored);
+        plaintext = stored;
       } on Object {
         // Damaged plaintext: keep the raw payload aside and start empty. The
         // original key is never overwritten on read.
@@ -115,6 +132,10 @@ class PeopleProvider extends ChangeNotifier {
     await _scanCopies(prefs);
     _isInitialized = true;
     notifyListeners();
+
+    // The people are already shown; encrypting legacy plaintext never delays
+    // first paint. Writes wait for it, since they wait for [init].
+    if (plaintext != null) await _encryptPlaintext(prefs, plaintext);
   }
 
   /// Opens the stored circle, or says why it is locked. A locked circle is
@@ -231,7 +252,11 @@ class PeopleProvider extends ChangeNotifier {
   /// data is moved, never deleted: it is kept under a timestamped key and
   /// offered back if a key on this device opens it later. If saving the
   /// restored people fails, the locked circle is put back as it was.
-  Future<void> startFresh({List<Person>? restore}) async {
+  Future<void> startFresh({List<Person>? restore}) =>
+      _enqueue(() => _setAsideAndReplace(restore));
+
+  /// Moves whatever is stored aside, then saves [restore] (or starts empty).
+  Future<void> _setAsideAndReplace(List<Person>? restore) async {
     await init();
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     final stored = prefs.getString(_storageKey);
@@ -240,10 +265,10 @@ class PeopleProvider extends ChangeNotifier {
       aside = '$_lockedPrefix${DateTime.now().microsecondsSinceEpoch}';
       if (!await prefs.setString(aside, stored) ||
           prefs.getString(aside) != stored) {
-        throw StateError('could not set the locked circle aside');
+        throw StateError('could not set the stored circle aside');
       }
       if (!await prefs.remove(_storageKey)) {
-        throw StateError('could not clear the locked circle');
+        throw StateError('could not clear the stored circle');
       }
     }
     final problem = _problem;
@@ -256,44 +281,87 @@ class PeopleProvider extends ChangeNotifier {
         _selectedPerson = null;
       }
     } on Object {
-      if (aside != null) {
-        await prefs.setString(_storageKey, stored!);
+      _problem = problem;
+      // Put the circle back. The set-aside copy is removed only once the
+      // original is confirmed back in place; otherwise it stays as a copy.
+      if (aside != null &&
+          await prefs.setString(_storageKey, stored!) &&
+          prefs.getString(_storageKey) == stored) {
         await prefs.remove(aside);
       }
-      _problem = problem;
       rethrow;
     }
     await _scanCopies(prefs);
     notifyListeners();
   }
 
-  /// Replace the circle with a recovered copy, then remove that copy. A
-  /// locked circle is set aside first, as with [startFresh].
-  Future<void> restoreCopy(RecoverableCircle copy) async {
-    if (isLocked) {
-      await startFresh(restore: copy.people);
-    } else {
-      await _commit(List<Person>.from(copy.people), selected: null);
-    }
+  /// Replace the circle with a recovered copy, then remove that copy. The
+  /// current circle, open or locked, is set aside first (as with
+  /// [startFresh]) and offered back under Recovered data.
+  Future<void> restoreCopy(RecoverableCircle copy) => _enqueue(() async {
+    await _setAsideAndReplace(copy.people);
     await _dropCopy(copy);
+  });
+
+  /// What merging [copy] would do, for the confirmation dialog.
+  MergePlan planMerge(RecoverableCircle copy) => _planMerge(_people, copy);
+
+  static MergePlan _planMerge(List<Person> current, RecoverableCircle copy) {
+    final byId = {for (final person in current) person.id: person};
+    var nextId = [
+      ...current,
+      ...copy.people,
+    ].fold<int>(0, (maxId, person) => max(maxId, person.id));
+    final add = <Person>[];
+    var identical = 0;
+    var renumbered = 0;
+    for (final person in copy.people) {
+      final existing = byId[person.id];
+      if (existing == null) {
+        add.add(person);
+        byId[person.id] = person;
+      } else if (jsonEncode(existing.toJson()) == jsonEncode(person.toJson())) {
+        identical++;
+      } else {
+        // Same id, different details: keep both, the incoming one under a
+        // new id.
+        final moved = Person.fromJson({...person.toJson(), 'id': ++nextId});
+        add.add(moved);
+        byId[moved.id] = moved;
+        renumbered++;
+      }
+    }
+    return MergePlan._(add, identical: identical, renumbered: renumbered);
   }
 
-  /// Add the people from a recovered copy who are not in the circle (by id),
-  /// then remove that copy. Returns how many were added.
-  Future<int> mergeCopy(RecoverableCircle copy) async {
+  /// Adds the people from a recovered copy to the circle: new ids as they
+  /// are, clashing ids with different details under a new id, identical
+  /// people once. The copy is removed only when every person in it was added
+  /// or was already identical in the circle.
+  Future<MergePlan> mergeCopy(RecoverableCircle copy) => _enqueue(() async {
     await init();
-    final ids = {for (final person in _people) person.id};
-    final added = copy.people.where((p) => !ids.contains(p.id)).toList();
-    await _commit([..._people, ...added], selected: _selectedPerson);
-    await _dropCopy(copy);
-    return added.length;
-  }
+    final plan = _planMerge(_people, copy);
+    await _commit([..._people, ...plan.add], selected: _selectedPerson);
+    if (plan.add.length + plan.identical == copy.people.length) {
+      await _dropCopy(copy);
+    }
+    return plan;
+  });
 
   Future<void> _dropCopy(RecoverableCircle copy) async {
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.remove(copy.key);
     await _scanCopies(prefs);
     notifyListeners();
+  }
+
+  /// Runs writes one at a time, in order. Each builds its change from the
+  /// circle as the previous write left it, so concurrent saves never drop
+  /// each other's changes.
+  Future<T> _enqueue<T>(Future<T> Function() write) {
+    final result = _writes.then((_) => write());
+    _writes = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
   /// Saves [people] and only then makes them the circle in memory, so a
@@ -359,7 +427,7 @@ class PeopleProvider extends ChangeNotifier {
 
   /// Saves [person]. The circle in memory changes only once it is stored; on
   /// failure this throws and nothing changes.
-  Future<void> savePerson(Person person) async {
+  Future<void> savePerson(Person person) => _enqueue(() async {
     await init();
     final next = List<Person>.from(_people);
     final index = next.indexWhere((p) => p.id == person.id);
@@ -369,21 +437,24 @@ class PeopleProvider extends ChangeNotifier {
       next.add(person);
     }
     await _commit(next, selected: person);
-  }
+  });
 
-  Future<void> deletePerson(int id) async {
+  Future<void> deletePerson(int id) => _enqueue(() async {
     await init();
     final next = _people.where((p) => p.id != id).toList();
     await _commit(
       next,
       selected: _selectedPerson?.id == id ? null : _selectedPerson,
     );
-  }
+  });
 
   /// Apply queued MCP changes. MCP never edits Circle directly; the app does,
   /// so a person can review the result. Invalid requests are skipped and stay
   /// queued rather than being silently dropped.
-  Future<McpApplyResult> applyMcpChanges(List<CircleMcpChange> changes) async {
+  Future<McpApplyResult> applyMcpChanges(List<CircleMcpChange> changes) =>
+      _enqueue(() => _applyMcpChanges(changes));
+
+  Future<McpApplyResult> _applyMcpChanges(List<CircleMcpChange> changes) async {
     await init();
     final next = List<Person>.from(_people);
     final applied = <String>[];
@@ -454,7 +525,10 @@ class PeopleProvider extends ChangeNotifier {
   /// Replace the whole circle from a backup. The backup is decoded and
   /// validated before this is called; the current key is overwritten only after
   /// the new list is ready.
-  Future<void> replacePeople(List<Person> people) async {
+  Future<void> replacePeople(List<Person> people) =>
+      _enqueue(() => _replacePeople(people));
+
+  Future<void> _replacePeople(List<Person> people) async {
     await init();
     final next = List<Person>.from(people);
     final selectedId = _selectedPerson?.id;
@@ -468,7 +542,9 @@ class PeopleProvider extends ChangeNotifier {
 
   /// Remove every local person, every stored or set-aside copy of the circle,
   /// and the encryption keys (consumer deletion).
-  Future<void> clearAll() async {
+  Future<void> clearAll() => _enqueue(_clearAll);
+
+  Future<void> _clearAll() async {
     await init();
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.remove(_storageKey);
@@ -476,13 +552,20 @@ class PeopleProvider extends ChangeNotifier {
     for (final key in prefs.getKeys().where(_isCopyKey).toList()) {
       await prefs.remove(key);
     }
-    await _keyStore.deleteAllKeys();
+    Object? keysLeft;
+    try {
+      await _keyStore.deleteAllKeys();
+    } on Object catch (error) {
+      // The circle and its copies are gone either way; say so to the caller.
+      keysLeft = error;
+    }
     _people = [];
     _selectedPerson = null;
     _problem = null;
     _recoverable = [];
     _unopenableCopies = 0;
     notifyListeners();
+    if (keysLeft != null) throw keysLeft;
   }
 
   List<Person> get filteredPeople {

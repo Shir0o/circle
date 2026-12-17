@@ -20,6 +20,26 @@ class _RecoveredCopiesState extends State<RecoveredCopies> {
 
   static String _people(int n) => n == 1 ? '1 person' : '$n people';
 
+  static String _mergeSummary(MergePlan plan) {
+    final added = plan.add.length;
+    final parts = [
+      if (added == 0)
+        'Everyone in this copy is already in your circle, so nobody is added.'
+      else
+        'This adds ${_people(added)} from this copy to your circle.',
+      if (plan.renumbered > 0)
+        '${plan.renumbered == 1 ? '1 of them has' : '${plan.renumbered} of them have'} '
+            'the same ID as someone different in your circle, so they are '
+            'added as a separate person.',
+      if (plan.identical > 0)
+        '${_people(plan.identical)} already in your circle '
+            '${plan.identical == 1 ? 'is' : 'are'} not added twice.',
+      'People already in your circle keep their current details. The copy is '
+          'then removed.',
+    ];
+    return parts.join(' ');
+  }
+
   Future<void> _act(
     RecoverableCircle copy, {
     required bool merge,
@@ -28,24 +48,22 @@ class _RecoveredCopiesState extends State<RecoveredCopies> {
   }) async {
     final provider = context.read<PeopleProvider>();
     final messenger = ScaffoldMessenger.of(context);
-    final ids = {for (final p in provider.people) p.id};
-    final newcomers = copy.people.where((p) => !ids.contains(p.id)).length;
+    final plan = provider.planMerge(copy);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(merge ? 'Merge this copy?' : 'Restore this copy?'),
         content: Text(
           merge
-              ? 'This adds the ${_people(newcomers)} from this copy who are not '
-                    'in your circle. People already in your circle keep their '
-                    'current details. The copy is then removed.'
+              ? _mergeSummary(plan)
               : locked
               ? 'Your locked circle is set aside on this device (kept, not '
                     'deleted) and replaced with the ${_people(copy.people.length)} '
                     'in this copy. The copy is then removed.'
-              : 'This replaces the ${_people(current)} in your circle with the '
-                    '${_people(copy.people.length)} in this copy. The copy is '
-                    'then removed.',
+              : 'Your current circle of ${_people(current)} is set aside on '
+                    'this device (kept, not deleted, and listed here) and '
+                    'replaced with the ${_people(copy.people.length)} in this '
+                    'copy. The copy is then removed.',
         ),
         actions: [
           TextButton(
@@ -63,9 +81,16 @@ class _RecoveredCopiesState extends State<RecoveredCopies> {
     setState(() => _busy = true);
     try {
       if (merge) {
-        final added = await provider.mergeCopy(copy);
+        final done = await provider.mergeCopy(copy);
+        final added = done.add.length;
         messenger.showSnackBar(
-          SnackBar(content: Text('Added ${_people(added)}.')),
+          SnackBar(
+            content: Text(
+              added == 0
+                  ? 'Everyone in that copy is already in your circle.'
+                  : 'Added ${_people(added)}.',
+            ),
+          ),
         );
       } else {
         await provider.restoreCopy(copy);

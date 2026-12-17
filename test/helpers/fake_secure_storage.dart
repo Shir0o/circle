@@ -7,6 +7,9 @@ class FakeSecureStorage extends FlutterSecureStorage {
 
   final Map<String, String> values = {};
   final List<String> writes = [];
+
+  /// Every write attempted, including ones that failed.
+  int writeAttempts = 0;
   final Set<String> unreadable = {};
   bool failReads = false;
   bool failWrites = false;
@@ -38,6 +41,7 @@ class FakeSecureStorage extends FlutterSecureStorage {
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
   }) async {
+    writeAttempts++;
     if (failWrites) throw Exception('secure store unavailable');
     writes.add(key);
     if (value == null) {

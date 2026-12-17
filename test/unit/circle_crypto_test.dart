@@ -226,7 +226,7 @@ void main() {
       );
 
       // The store recovers and K1 reads again: the circle still opens with
-      // K2, which moves into the secure store; writes keep using K2.
+      // K2, which is copied into the secure store; writes keep using K2.
       storage
         ..failReads = false
         ..failWrites = false;
@@ -234,6 +234,11 @@ void main() {
       final circle = prefs.getString('circle_people_v1')!;
       expect(await keys.keyFor(circle), fallback);
       expect(await keys.keyForWriting(), fallback);
+      // The fallback stays until a later launch reads the copy back.
+      expect(prefs.getString('circle_device_key_fallback'), isNotNull);
+
+      final nextLaunch = store();
+      expect(await nextLaunch.keyFor(circle), fallback);
       expect(prefs.getString('circle_device_key_fallback'), isNull);
       expect(await store().keyFor(circle), fallback);
       expect(
@@ -270,6 +275,63 @@ void main() {
         await SecureCircleKeyStore.keyKeptInAppStorage(prefs: prefs),
         isTrue,
       );
+    });
+
+    test('the fallback is kept while the copy cannot be read back', () async {
+      await seed({});
+      storage
+        ..failReads = true
+        ..failWrites = true;
+      final made = await store().keyForWriting();
+      await prefs.setString(
+        'circle_people_v1',
+        await CircleCrypto.encrypt('circle', made),
+      );
+
+      // The store accepts writes again and the key is copied there, but in
+      // the next launch that copy cannot be read: the fallback must stay.
+      storage
+        ..failReads = false
+        ..failWrites = false;
+      expect(await store().keyForWriting(), made);
+      storage.failReads = true;
+      expect(await store().keyForWriting(), made);
+      expect(prefs.getString('circle_device_key_fallback'), isNotNull);
+    });
+
+    test('an unwritable store is tried once per launch, not on every '
+        'save', () async {
+      await seed({});
+      storage
+        ..failReads = true
+        ..failWrites = true;
+      final keys = store();
+      final made = await keys.keyForWriting();
+      await prefs.setString(
+        'circle_people_v1',
+        await CircleCrypto.encrypt('circle', made),
+      );
+      final attempts = storage.writeAttempts;
+
+      for (var i = 0; i < 5; i++) {
+        expect(await keys.keyForWriting(), made);
+      }
+      expect(storage.writeAttempts, attempts);
+
+      // A new launch tries once more.
+      await store().keyForWriting();
+      expect(storage.writeAttempts, attempts + 1);
+    });
+
+    test('deleteAllKeys reports a key store it cannot clear', () async {
+      await seed({'circle_device_key_fallback': base64Url.encode(k2)});
+      storage.failReads = true;
+
+      await expectLater(
+        store().deleteAllKeys(),
+        throwsA(isA<CircleKeyUnavailable>()),
+      );
+      expect(prefs.getString('circle_device_key_fallback'), isNull);
     });
 
     test('deleteAllKeys removes every key entry and the fallback', () async {

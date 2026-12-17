@@ -227,8 +227,10 @@ class _StoredKey {
 ///
 /// When the secure store cannot be written and no encrypted circle exists,
 /// the new key is kept in preferences next to the data (see
-/// [keyKeptInAppStorage]); the Privacy screen says so. It is moved into the
-/// secure store once that works, keeping the same key and id.
+/// [keyKeptInAppStorage]); the Privacy screen says so. It is copied into the
+/// secure store once that works, keeping the same key and id, and the
+/// preferences copy is removed only after a later launch has read the secure
+/// copy back. A failed copy is tried at most once per launch.
 class SecureCircleKeyStore implements CircleKeyStore {
   SecureCircleKeyStore({
     FlutterSecureStorage? storage,
@@ -254,6 +256,10 @@ class SecureCircleKeyStore implements CircleKeyStore {
   static const String _entryNamePref = 'circle_device_key_name';
   static const String _fallbackPref = 'circle_device_key_fallback';
 
+  /// The secure-store entry the fallback key was copied to, awaiting a read
+  /// in a later launch before the fallback is removed.
+  static const String _fallbackCopiedPref = 'circle_device_key_fallback_copy';
+
   /// The preference holding the encrypted circle. While it is set, no other
   /// key may be used for writing.
   static const String protectedPref = 'circle_people_v1';
@@ -264,6 +270,25 @@ class SecureCircleKeyStore implements CircleKeyStore {
   /// Keys already proven to belong to stored data this session, by key id.
   final Map<String, _StoredKey> _verified = {};
   Future<List<int>>? _pendingWrite;
+
+  /// Whether this launch already tried to write a key to the secure store
+  /// and failed, or copied the fallback key there. Either way, no more
+  /// attempts until the next launch.
+  bool _secureWriteSettled = false;
+
+  /// Whether a fallback copy from an earlier launch has been checked.
+  bool _copyChecked = false;
+
+  /// Forgets what this instance learned this session, as a new launch would.
+  @visibleForTesting
+  void resetForTesting() => _forget();
+
+  void _forget() {
+    _verified.clear();
+    _pendingWrite = null;
+    _secureWriteSettled = false;
+    _copyChecked = false;
+  }
 
   /// True when the key is not protected by the platform: on the web (the
   /// plugin keeps its own wrapping key in browser storage) or when the key
@@ -334,6 +359,7 @@ class SecureCircleKeyStore implements CircleKeyStore {
     try {
       await _writeNewEntry(prefs, encoded);
     } on Object catch (error) {
+      _secureWriteSettled = true;
       debugPrint(
         'Circle: secure key store unavailable ($error); keeping the key in '
         'app storage.',
@@ -345,19 +371,32 @@ class SecureCircleKeyStore implements CircleKeyStore {
     return base64Url.decode(encoded);
   }
 
+  /// Removes every key. Throws [CircleKeyUnavailable] when the secure store
+  /// could not be read or cleared, so keys may remain there; everything else
+  /// is still removed.
   @override
   Future<void> deleteAllKeys() async {
-    _verified.clear();
+    _forget();
     final prefs = await _preferences();
     await prefs.remove(_fallbackPref);
+    await prefs.remove(_fallbackCopiedPref);
     await prefs.remove(_entryNamePref);
+    Object? failure;
     try {
       final all = await _storage.readAll();
       for (final name in all.keys) {
-        if (name.startsWith(legacyEntryName)) await _storage.delete(key: name);
+        if (!name.startsWith(legacyEntryName)) continue;
+        try {
+          await _storage.delete(key: name);
+        } on Object catch (error) {
+          failure ??= error;
+        }
       }
     } on Object catch (error) {
-      debugPrint('Circle: could not remove stored keys ($error)');
+      failure ??= error;
+    }
+    if (failure != null) {
+      throw CircleKeyUnavailable(CircleKeyProblem.unreadable, failure);
     }
   }
 
@@ -387,10 +426,7 @@ class SecureCircleKeyStore implements CircleKeyStore {
       }
     }
 
-    final names = [
-      ?prefs.getString(_entryNamePref),
-      legacyEntryName,
-    ];
+    final names = [?prefs.getString(_entryNamePref), legacyEntryName];
     for (final name in names) {
       if (!seen.add(name)) continue;
       try {
@@ -410,11 +446,36 @@ class SecureCircleKeyStore implements CircleKeyStore {
     } on Object catch (error) {
       readError ??= error;
     }
+    await _confirmFallbackCopy(prefs, found);
     return (found, readError);
   }
 
+  /// Once per launch: if an earlier launch copied the fallback key into the
+  /// secure store and that copy has now been read back intact, the copy in
+  /// preferences is no longer needed and is removed.
+  Future<void> _confirmFallbackCopy(
+    SharedPreferences prefs,
+    List<_StoredKey> found,
+  ) async {
+    if (_copyChecked) return;
+    _copyChecked = true;
+    final copied = prefs.getString(_fallbackCopiedPref);
+    final fallback = prefs.getString(_fallbackPref);
+    if (copied == null || fallback == null) return;
+    final readBack = found.any(
+      (stored) =>
+          stored.entry == copied && base64Url.encode(stored.key) == fallback,
+    );
+    if (!readBack) return;
+    await prefs.remove(_fallbackPref);
+    await prefs.remove(_fallbackCopiedPref);
+    found.removeWhere((stored) => stored.entry == null);
+  }
+
   /// Makes [stored] the key new data is written with. A key from the
-  /// preferences fallback is moved into the secure store when it answers.
+  /// preferences fallback is copied into the secure store when it answers
+  /// (tried once per launch); the fallback is kept until a later launch has
+  /// read that copy back (see [_confirmFallbackCopy]).
   Future<void> _makeCurrent(_StoredKey stored) async {
     final prefs = await _preferences();
     final entry = stored.entry;
@@ -424,11 +485,13 @@ class SecureCircleKeyStore implements CircleKeyStore {
       }
       return;
     }
+    if (_secureWriteSettled) return;
+    _secureWriteSettled = true;
     try {
-      final moved = await _writeNewEntry(prefs, base64Url.encode(stored.key));
-      await prefs.remove(_fallbackPref);
+      final copied = await _writeNewEntry(prefs, base64Url.encode(stored.key));
+      await prefs.setString(_fallbackCopiedPref, copied);
       final id = await CircleCrypto.keyIdOf(stored.key);
-      _verified[id] = _StoredKey(stored.key, moved);
+      _verified[id] = _StoredKey(stored.key, copied);
     } on Object catch (error) {
       debugPrint('Circle: key stays in app storage for now ($error).');
     }

@@ -155,7 +155,12 @@ class _StorageRecoveryScreenState extends State<StorageRecoveryScreen> {
     final messenger = ScaffoldMessenger.of(context);
     await _run(() async {
       try {
-        await deleteAllLocalData(provider);
+        final outcome = await deleteAllLocalData(provider);
+        if (outcome != DeleteAllOutcome.done) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(deleteAllMessage(outcome))),
+          );
+        }
       } on Object {
         messenger.showSnackBar(
           const SnackBar(content: Text('Could not delete all local data.')),

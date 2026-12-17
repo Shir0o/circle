@@ -230,7 +230,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<PeopleProvider>();
     try {
-      await deleteAllLocalData(provider);
+      final outcome = await deleteAllLocalData(provider);
       if (!mounted) return;
       _url.text = defaultCircleMcpUrl;
       _token.text = '';
@@ -240,7 +240,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _lastPublished = null;
       });
       messenger.showSnackBar(
-        const SnackBar(content: Text('Deleted all local Circle data.')),
+        SnackBar(content: Text(deleteAllMessage(outcome))),
       );
     } on Exception {
       messenger.showSnackBar(
@@ -434,7 +434,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _actionRow(
                 tokens,
                 title: 'Delete all local data',
-                subtitle: 'Remove everyone, saved copies, keys and MCP credentials',
+                subtitle:
+                    'Remove everyone, saved copies, keys and MCP credentials',
                 action: 'Delete',
                 onTap: _busy ? null : _deleteAllData,
               ),
