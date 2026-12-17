@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/Shir0o/circle/compare/v1.9.0...v1.9.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **privacy:** never regenerate the key over encrypted data ([#88](https://github.com/Shir0o/circle/issues/88)) ([6cf73a2](https://github.com/Shir0o/circle/commit/6cf73a2b8119e8459f22483df0c3887deeb4151a))
+
 ## [1.9.0](https://github.com/Shir0o/circle/compare/v1.8.2...v1.9.0) (2026-12-16)
 
 
