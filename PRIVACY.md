@@ -1,6 +1,6 @@
 # Circle Privacy Policy & Notice at Collection
 
-**Effective date:** December 16, 2026
+**Effective date:** December 17, 2026
 
 Circle is a local-first personal directory app for keeping track of the people
 in your circle and their birthdays. This policy explains what Circle stores,
@@ -22,8 +22,9 @@ When you add a person to Circle, you may enter:
 
 Circle collects this information only from you, only when you enter it, and
 uses it only to display and organize your circle. Circle does not sell your
-information, does not show advertising, and includes no analytics or tracking
-SDKs. The Notice at Collection is also shown in the app under **Settings →
+information and does not share it for cross-context behavioral advertising,
+does not show advertising, and includes no analytics or tracking SDKs. This
+notice is shown before you add a person in the app and under **Settings →
 Privacy & data → Privacy policy & notice**.
 
 ## Where data is stored and how it is protected
@@ -83,11 +84,16 @@ Local data stays on your device until you delete it. You can:
   and the saved MCP endpoint and sync token from the device;
 - export an encrypted copy of your circle before deleting it.
 
-To stop MCP sharing, delete the saved MCP credentials in Circle and remove the
-Worker deployment or rotate its secrets in Cloudflare. Encrypted backup files
-you saved outside the app remain wherever you stored them until you delete
-them. Cloudflare KV retains a published snapshot until it is overwritten or the
-Worker/KV namespace is deleted.
+To stop MCP sharing, delete the saved MCP credentials in Circle. To revoke AI
+connections that already hold OAuth tokens, send an authenticated
+`POST /revoke-grants` request to the Worker with your `CIRCLE_SYNC_TOKEN`, or
+remove the Worker deployment or delete its KV namespaces. Rotating
+`MCP_ACCESS_PASSWORD` stops new authorizations but does not revoke tokens
+already issued; rotating `CIRCLE_SYNC_TOKEN` stops the app publishing but
+existing OAuth grants remain until revoked or they expire. Encrypted backup
+files you saved outside the app remain wherever you stored them until you
+delete them. Cloudflare KV retains a published snapshot until it is overwritten
+or the Worker/KV namespace is deleted.
 
 ## Your rights
 
@@ -98,6 +104,22 @@ a portable copy of your personal information, and to non-discrimination for
 exercising those rights. Because Circle is local-first, you can exercise
 access, correction, portability (encrypted export), and deletion directly in
 the app. To make a request or ask a question, use the contact method below.
+
+**No sale or sharing.** Circle does not sell personal information and does not
+share it for cross-context behavioral advertising.
+
+**Sensitive personal information.** Life stage may indicate that a person is a
+minor and is treated as sensitive personal information. Circle uses it only to
+display and organize your circle and does not use it to infer characteristics
+about anyone. Circle does not collect account credentials, precise geolocation,
+or health data except what you choose to type into optional free-form fields.
+
+**Do Not Track and Global Privacy Control.** Circle has no analytics,
+advertising, or cross-site tracking, so it does not collect personal
+information across third-party websites over time. Because Circle does not sell
+or share personal information, there is nothing to opt out of through Do Not
+Track (DNT) or Global Privacy Control (GPC) signals, and Circle does not change
+its behavior based on them.
 
 ## Children's privacy
 

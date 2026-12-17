@@ -7,6 +7,7 @@ import '../models/person.dart';
 import '../models/title_case.dart';
 import '../providers/people_provider.dart';
 import '../theme/design_tokens.dart';
+import 'privacy_screen.dart';
 import 'profile_screen.dart';
 
 class FormScreen extends StatefulWidget {
@@ -290,6 +291,10 @@ class _FormScreenState extends State<FormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (!isEditing) ...[
+                        _privacyNotice(tokens),
+                        const SizedBox(height: 18),
+                      ],
                       Center(child: _avatarPreview(tokens)),
                       const SizedBox(height: 22),
                       _microLabel(tokens, 'Name'),
@@ -365,6 +370,45 @@ class _FormScreenState extends State<FormScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _privacyNotice(DesignTokens tokens) {
+    return Material(
+      color: tokens.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: const Key('form-privacy-notice'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen())),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: tokens.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Circle stores what you enter here on this device. '
+                  'Notice at Collection',
+                  style: GoogleFonts.nunito(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.muted,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded, size: 20, color: tokens.muted),
+            ],
+          ),
         ),
       ),
     );

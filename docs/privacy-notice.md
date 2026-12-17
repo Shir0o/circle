@@ -14,5 +14,12 @@ connect and authorize. Backups are exported encrypted with a passphrase you
 choose.
 
 You can review, correct, export, delete one person, or delete all local data in
-the app under Settings → Privacy & data. For the full policy, rights, retention,
-children's privacy, and contact details, see [PRIVACY.md](../PRIVACY.md).
+the app under Settings → Privacy & data. Circle does not sell your personal
+information or share it for cross-context behavioral advertising. Life stage
+(which may indicate a minor) is treated as sensitive personal information and
+used only to display and organize your circle, never to infer characteristics.
+Circle has no analytics or cross-site tracking, so Do Not Track and Global
+Privacy Control signals have nothing to opt out of and do not change how the
+app works. This notice is shown before you add a person and in Settings →
+Privacy & data. For the full policy, rights, retention, children's privacy, and
+contact details, see [PRIVACY.md](../PRIVACY.md).

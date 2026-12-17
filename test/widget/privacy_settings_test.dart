@@ -45,7 +45,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Notice at Collection'), findsOneWidget);
+    final scrollable = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.textContaining('CCPA/CPRA'),
+      300,
+      scrollable: scrollable,
+    );
     expect(find.textContaining('CCPA/CPRA'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('California privacy disclosures'),
+      300,
+      scrollable: scrollable,
+    );
+    expect(find.textContaining('Global Privacy Control'), findsOneWidget);
+    expect(
+      find.textContaining('sensitive personal information'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('does not sell'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('PRIVACY.md'),
+      300,
+      scrollable: scrollable,
+    );
     expect(find.textContaining('PRIVACY.md'), findsOneWidget);
   });
 
