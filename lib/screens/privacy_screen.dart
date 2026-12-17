@@ -89,8 +89,10 @@ class PrivacyScreen extends StatelessWidget {
                 'read or have changes queued by an AI app (such as Claude or '
                 'another MCP client) that you connect and authorize. The sync '
                 'token is stored encrypted on this device. You can delete the '
-                'saved token here and remove the Worker deployment or rotate '
-                'its secrets to revoke access.',
+                'saved token here, revoke existing AI connections by calling '
+                'the Worker’s /revoke-grants endpoint with your sync token, or '
+                'remove the Worker deployment or rotate its secrets to revoke '
+                'access.',
           ),
           const SizedBox(height: 14),
           _card(
@@ -106,6 +108,23 @@ class PrivacyScreen extends StatelessWidget {
                 'These choices support access, portability, correction, and '
                 'deletion rights under California privacy laws (CalOPPA and '
                 'CCPA/CPRA) and similar consumer privacy regimes.',
+          ),
+          const SizedBox(height: 14),
+          _card(
+            tokens,
+            title: 'California privacy disclosures',
+            body:
+                'Circle does not sell your personal information or share it '
+                'for cross-context behavioral advertising.\n\n'
+                'Life stage, which may indicate that a person is a minor, is '
+                'treated as sensitive personal information and used only to '
+                'display and organize your circle — never to infer '
+                'characteristics.\n\n'
+                'Circle has no analytics or cross-site tracking, so it does '
+                'not collect information across third-party sites over time. '
+                'Because it does not sell or share data, Do Not Track and '
+                'Global Privacy Control signals have nothing to opt out of '
+                'and do not change how the app works.',
           ),
           const SizedBox(height: 14),
           _card(

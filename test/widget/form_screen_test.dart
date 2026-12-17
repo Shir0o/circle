@@ -60,6 +60,32 @@ void main() {
 
     expect(find.text('Edit person'), findsOneWidget);
     expect(find.byKey(const Key('delete-person')), findsOneWidget);
+    expect(find.byKey(const Key('form-privacy-notice')), findsNothing);
+  });
+
+  testWidgets('add form shows Notice at Collection before the fields', (
+    WidgetTester tester,
+  ) async {
+    await pumpForm(tester);
+
+    final notice = find.byKey(const Key('form-privacy-notice'));
+    expect(notice, findsOneWidget);
+    expect(find.textContaining('Notice at Collection'), findsOneWidget);
+    expect(
+      tester.getTopLeft(notice).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('field-name'))).dy),
+    );
+
+    await tester.tap(notice);
+    await tester.pumpAndSettle();
+    await settleFonts(tester);
+
+    await tester.scrollUntilVisible(
+      find.text('California privacy disclosures'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('California privacy disclosures'), findsOneWidget);
   });
 
   testWidgets('compact header stacks the title below the action row', (

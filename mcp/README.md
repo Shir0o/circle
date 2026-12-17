@@ -43,6 +43,20 @@ screen with the MCP access password. The server exposes read tools and, when `MC
 `OAUTH_KV` (10 POST password attempts and 60 GET requests per minute) and
 answers `429 Too Many Requests` with `Retry-After` when the budget is spent.
 
+## Revoke MCP access
+
+Rotating `MCP_ACCESS_PASSWORD` stops new authorizations but does not revoke
+OAuth grants and refresh tokens already issued (refresh tokens last 30 days).
+Revoke every existing grant and token for the owner with the app's sync token:
+
+```sh
+curl -X POST https://circle-mcp.<your-subdomain>.workers.dev/revoke-grants \
+  -H "Authorization: Bearer $CIRCLE_SYNC_TOKEN"
+```
+
+It answers `{"ok":true,"revoked":N}`. Deleting the Worker or its KV namespaces
+also removes grants and the published snapshot.
+
 A static `MCP_AUTH_TOKEN` is also accepted as `Authorization: Bearer ...` for
 CLI/IDE smoke tests.
 

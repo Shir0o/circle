@@ -10,21 +10,9 @@ import OAuthProvider from '@cloudflare/workers-oauth-provider';
 import { handleMcp } from './mcp.js';
 import { handleConsent } from './consent.js';
 import { rateLimit } from './rate_limit.js';
+import { hasSyncToken } from './auth.js';
+import { handleRevokeGrants } from './revoke.js';
 import { RESOURCE_NAME, publicUrl } from './config.js';
-
-async function constantTimeMatches(provided, expected) {
-  if (!expected || !provided) return false;
-  const encoder = new TextEncoder();
-  const [left, right] = await Promise.all([
-    crypto.subtle.digest('SHA-256', encoder.encode(provided)),
-    crypto.subtle.digest('SHA-256', encoder.encode(expected)),
-  ]);
-  const a = new Uint8Array(left);
-  const b = new Uint8Array(right);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  return diff === 0;
-}
 
 function defaultHandler(origin) {
   return {
@@ -34,6 +22,7 @@ function defaultHandler(origin) {
       if (pathname === '/healthz') return new Response('ok', { headers: { 'content-type': 'text/plain' } });
       if (pathname === '/sync') return handleSync(request, env);
       if (pathname === '/changes' || pathname === '/changes/ack') return handleChanges(request, env, pathname);
+      if (pathname === '/revoke-grants') return handleRevokeGrants(request, env);
       if (pathname === '/') return landing(origin);
       return new Response('Not found', { status: 404 });
     },
@@ -157,9 +146,7 @@ async function handleSync(request, env) {
   if (request.method !== 'POST') {
     return json({ error: 'POST only' }, 405);
   }
-  const auth = request.headers.get('authorization') || '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!(await constantTimeMatches(token, env.CIRCLE_SYNC_TOKEN))) {
+  if (!(await hasSyncToken(request, env))) {
     return json({ error: 'Unauthorized' }, 401);
   }
   let body;
@@ -196,9 +183,7 @@ async function handleChanges(request, env, pathname) {
       },
     });
   }
-  const auth = request.headers.get('authorization') || '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!(await constantTimeMatches(token, env.CIRCLE_SYNC_TOKEN))) {
+  if (!(await hasSyncToken(request, env))) {
     return json({ error: 'Unauthorized' }, 401);
   }
   if (pathname === '/changes') {

@@ -16,8 +16,8 @@
 - 🎂 **Upcoming Birthdays**: Sorted list of upcoming birthdays with days until celebration, turning age calculations, and highlight indicators for birthdays within 30 days.
 - 📊 **Demographics Overview**: Visual statistics including total people, birthdays in the current month, life stage distribution progress bars, and top locations.
 - 🌗 **Light & Dark Mode**: Modern warm light theme and rich dark theme with persistent preference saving.
-- 💾 **Local Persistence**: Automatic JSON state storage via `shared_preferences`.
-- 🗄️ **Backup & Restore**: Save the whole circle to a readable JSON file and restore it on any device.
+- 💾 **Local Persistence**: Encrypted local persistence via `shared_preferences` (AES-256-GCM, with the key in the platform secure store where available).
+- 🗄️ **Backup & Restore**: Save the whole circle to a passphrase-encrypted JSON file and restore it on any device (older plaintext backups still import).
 - 🤖 **AI Apps (MCP)**: Publish a Cloudflare MCP snapshot so Claude or another MCP client can search your circle and queue changes; Circle applies them after review. See [`mcp/README.md`](mcp/README.md).
 
 ---
