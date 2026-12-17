@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.2](https://github.com/Shir0o/circle/compare/v1.9.1...v1.9.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **privacy:** revoke MCP grants and close notice gaps (closes [#89](https://github.com/Shir0o/circle/issues/89)) ([#94](https://github.com/Shir0o/circle/issues/94)) ([a67d42e](https://github.com/Shir0o/circle/commit/a67d42e4505fdfb209154bb44eb6cb6824592e50))
+
 ## [1.9.1](https://github.com/Shir0o/circle/compare/v1.9.0...v1.9.1) (2026-12-17)
 
 
