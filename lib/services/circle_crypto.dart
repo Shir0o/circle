@@ -388,7 +388,7 @@ class SecureCircleKeyStore implements CircleKeyStore {
     }
 
     final names = [
-      if (prefs.getString(_entryNamePref) case final current?) current,
+      ?prefs.getString(_entryNamePref),
       legacyEntryName,
     ];
     for (final name in names) {

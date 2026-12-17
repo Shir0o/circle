@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/life_stage.dart';
@@ -565,7 +565,7 @@ class _FormScreenState extends State<FormScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: tokens.accent),
+          borderSide: BorderSide(color: tokens.accentDeep),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
@@ -618,7 +618,7 @@ class _FormScreenState extends State<FormScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: tokens.accent),
+          borderSide: BorderSide(color: tokens.accentDeep),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
@@ -870,7 +870,7 @@ class _FormScreenState extends State<FormScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: tokens.accent),
+          borderSide: BorderSide(color: tokens.accentDeep),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),

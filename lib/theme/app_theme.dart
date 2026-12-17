@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'design_tokens.dart';
 
@@ -31,6 +31,10 @@ class AppTheme {
         onSurface: t.text,
         onSurfaceVariant: t.text2,
         outline: t.border,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: t.accentDeep,
+        selectionHandleColor: t.accentDeep,
       ),
       textTheme: TextTheme(
         displayLarge: GoogleFonts.nunito(
@@ -118,7 +122,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: t.accent, width: 1.5),
+          borderSide: BorderSide(color: t.accentDeep, width: 1.5),
         ),
       ),
     );

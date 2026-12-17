@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/life_stage.dart';
@@ -176,7 +176,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide(color: tokens.accent),
+                    borderSide: BorderSide(color: tokens.accentDeep),
                   ),
                 ),
               ),
