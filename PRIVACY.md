@@ -1,6 +1,6 @@
 # Circle Privacy Policy & Notice at Collection
 
-**Effective date:** December 15, 2026
+**Effective date:** December 16, 2026
 
 Circle is a local-first personal directory app for keeping track of the people
 in your circle and their birthdays. This policy explains what Circle stores,
@@ -31,8 +31,23 @@ Privacy & data → Privacy policy & notice**.
 - **On your device:** your circle is encrypted at rest with AES-256-GCM. The
   encryption key is kept in the platform secure store (Keychain, Keystore,
   libsecret, or Windows credential store). The optional MCP sync token is
-  encrypted the same way. Terminal/emulator or test environments without a
-  secure store fall back to a generated key stored with the app preferences.
+  encrypted the same way. Where Circle cannot use a secure store (for example
+  Linux without a running keyring) and on the web (where the browser keeps
+  the key in its own site storage), the key is kept in the app's own storage
+  next to your data. That only keeps your circle from casual view; the app's
+  **Privacy & data** screen says when this applies to your device.
+- **If the key cannot be read:** Circle does not change or replace your
+  saved circle, and does not switch it to another key. It shows a recovery
+  screen with **Try again**, **Start fresh** and **Delete all local data**.
+  Start fresh sets the locked circle aside on the device (it is not deleted)
+  and starts empty or from a backup file (passphrase-encrypted, or an older
+  unencrypted one); a new key is made only then. If a key on the device later
+  opens a set-aside copy, Circle offers it back under **Settings → Recovered
+  data**; copies no key opens are listed as such.
+- **Android backup:** Circle's app data is excluded from Android cloud backup
+  and device-to-device transfer, because its key stays in the phone's
+  Keystore and cannot travel with it. To move your circle to a new phone, save
+  a passphrase backup and restore it there.
 - **Backups you export:** backup files are encrypted with a passphrase you
   choose using PBKDF2-HMAC-SHA256 key derivation and AES-256-GCM. Circle does
   not store your backup passphrase; a lost passphrase cannot be recovered.
@@ -63,8 +78,9 @@ Local data stays on your device until you delete it. You can:
 
 - edit or delete any person from their profile;
 - delete all local data under **Settings → Privacy & data → Delete all local
-  data**, which removes everyone in your circle and the saved MCP endpoint and
-  sync token from the device;
+  data** (also on the recovery screen), which removes everyone in your
+  circle, any locked or set-aside copies of it, the keys that encrypt them,
+  and the saved MCP endpoint and sync token from the device;
 - export an encrypted copy of your circle before deleting it.
 
 To stop MCP sharing, delete the saved MCP credentials in Circle and remove the

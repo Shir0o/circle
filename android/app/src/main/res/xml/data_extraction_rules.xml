@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ device-to-device transfer ignores allowBackup="false", so keep
+     Circle's preferences (the encrypted circle, the encrypted sync token and
+     the secure-storage entries) out of it: their Keystore key never travels
+     with them. Cloud backup is already off (allowBackup="false"). See
+     AndroidManifest.xml. -->
+<data-extraction-rules>
+    <device-transfer>
+        <exclude domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

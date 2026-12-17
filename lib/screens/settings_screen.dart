@@ -7,7 +7,9 @@ import '../providers/people_provider.dart';
 import '../services/circle_backup.dart';
 import '../services/circle_mcp.dart';
 import '../theme/design_tokens.dart';
+import 'local_data_actions.dart';
 import 'privacy_screen.dart';
+import 'recovered_copies.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -17,11 +19,12 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  static const _lastBackupKey = 'circle_last_backup';
+  static const _lastBackupKey = lastBackupPref;
   final _url = TextEditingController(text: defaultCircleMcpUrl);
   final _token = TextEditingController();
   final _publisher = CircleMcpPublisher();
   bool _busy = false;
+  bool _tokenUnreadable = false;
   DateTime? _lastBackup;
   DateTime? _lastPublished;
 
@@ -38,6 +41,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _url.text = settings.url;
       _token.text = settings.token;
+      _tokenUnreadable = settings.tokenUnreadable;
       _lastBackup = DateTime.tryParse(prefs.getString(_lastBackupKey) ?? '');
       _lastPublished = null;
     });
@@ -220,43 +224,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _deleteAllData() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete all local data?'),
-        content: const Text(
-          'This removes everyone in your circle and the saved MCP server URL '
-          'and sync token from this device. It cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    final confirmed = await confirmDeleteAllLocalData(context);
+    if (!confirmed || !mounted) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<PeopleProvider>();
     try {
-      await provider.clearAll();
-      await CircleMcpStore.clear();
-      await (await SharedPreferences.getInstance()).remove(_lastBackupKey);
+      final outcome = await deleteAllLocalData(provider);
       if (!mounted) return;
       _url.text = defaultCircleMcpUrl;
       _token.text = '';
       setState(() {
+        _tokenUnreadable = false;
         _lastBackup = null;
         _lastPublished = null;
       });
       messenger.showSnackBar(
-        const SnackBar(content: Text('Deleted all local Circle data.')),
+        SnackBar(content: Text(deleteAllMessage(outcome))),
       );
     } on Exception {
       messenger.showSnackBar(
@@ -414,6 +398,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+          if (context.select<PeopleProvider, bool>(
+            (p) => p.recoverableCopies.isNotEmpty || p.unopenableCopies > 0,
+          )) ...[
+            const SizedBox(height: 18),
+            _section(
+              tokens,
+              title: 'Recovered data',
+              children: const [RecoveredCopies()],
+            ),
+          ],
           const SizedBox(height: 18),
           _section(
             tokens,
@@ -440,7 +434,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _actionRow(
                 tokens,
                 title: 'Delete all local data',
-                subtitle: 'Remove everyone and saved MCP credentials',
+                subtitle:
+                    'Remove everyone, saved copies, keys and MCP credentials',
                 action: 'Delete',
                 onTap: _busy ? null : _deleteAllData,
               ),
@@ -482,10 +477,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   controller: _token,
                   obscureText: true,
                   autocorrect: false,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Sync token',
-                    helperText:
-                        'The token saved as CIRCLE_SYNC_TOKEN, not the MCP password.',
+                    helperText: _tokenUnreadable
+                        ? 'The saved token could not be read after the '
+                              'encryption key changed. Enter it again.'
+                        : 'The token saved as CIRCLE_SYNC_TOKEN, not the MCP password.',
+                    helperMaxLines: 2,
                   ),
                 ),
               ),

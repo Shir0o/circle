@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/circle_crypto.dart';
 import '../theme/design_tokens.dart';
 
 /// In-app notice at collection and summary of the published privacy policy.
@@ -46,8 +48,35 @@ class PrivacyScreen extends StatelessWidget {
                 'occupation, location, interests, dietary needs, how you know '
                 'them, and notes.\n\n'
                 'Your circle is encrypted at rest on this device with a key '
-                'kept in the platform secure store. Circle does not sell data, '
-                'show ads, or use analytics or tracking.',
+                'kept in the platform secure store where one is available. '
+                'Circle does not sell data, show ads, or use analytics or '
+                'tracking.',
+          ),
+          FutureBuilder<bool>(
+            future: SecureCircleKeyStore.keyKeptInAppStorage(),
+            builder: (context, snapshot) {
+              if (snapshot.data != true) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: _card(
+                  tokens,
+                  title: 'Not fully protected on this device',
+                  body: kIsWeb
+                      ? 'In a browser, the key that encrypts your circle is '
+                            'kept in this site’s storage, next to your data. '
+                            'That keeps your circle from casual view only: '
+                            'anyone who can read this browser’s site data can '
+                            'unlock it. Keep a passphrase backup.'
+                      : 'This device’s secure key store is not available to '
+                            'Circle, so the encryption key is kept in the '
+                            'app’s own storage, next to your data. That keeps '
+                            'your circle from casual view only: anyone who can '
+                            'read Circle’s app files can unlock it. Protect '
+                            'this device with a lock and keep a passphrase '
+                            'backup.',
+                ),
+              );
+            },
           ),
           const SizedBox(height: 14),
           _card(

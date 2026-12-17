@@ -171,6 +171,7 @@ void main() {
           listen: false,
         );
         expect(provider.people.single.name, 'Maya Chen');
+        expect((await storedPeople(tester)).single.name, 'Maya Chen');
       },
     );
 
@@ -198,6 +199,7 @@ void main() {
           listen: false,
         );
         expect(provider.people, isEmpty);
+        expect(await storedPeople(tester), isEmpty);
       },
     );
   });

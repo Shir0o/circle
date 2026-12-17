@@ -147,7 +147,7 @@ class _FormScreenState extends State<FormScreen> {
     return (words[0][0] + words[1][0]).toUpperCase();
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
     final provider = Provider.of<PeopleProvider>(context, listen: false);
@@ -200,7 +200,18 @@ class _FormScreenState extends State<FormScreen> {
       notes: _notesController.text.trim(),
     );
 
-    provider.savePerson(person);
+    try {
+      await provider.savePerson(person);
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save. Your circle was not changed.'),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     if (widget.person == null) {
       Navigator.pushReplacement(
         context,
@@ -226,13 +237,26 @@ class _FormScreenState extends State<FormScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               final provider = Provider.of<PeopleProvider>(
                 context,
                 listen: false,
               );
-              provider.deletePerson(widget.person!.id);
+              final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(ctx); // Close dialog
+              try {
+                await provider.deletePerson(widget.person!.id);
+              } on Object {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Could not delete. Your circle was not changed.',
+                    ),
+                  ),
+                );
+                return;
+              }
+              if (!mounted) return;
               // Pop any profile/form routes above the shell so the deleted
               // person's profile is not left on the navigation stack.
               Navigator.popUntil(context, (route) => route.isFirst);

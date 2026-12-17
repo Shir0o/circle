@@ -220,6 +220,9 @@ void main() {
     final saved = provider.people.single;
     expect(saved.bYear, 2021);
     expect(saved.bMonth, isNull);
+    final stored = (await storedPeople(tester)).single;
+    expect(stored.bYear, 2021);
+    expect(stored.bMonth, isNull);
 
     final person = Person(
       id: 2,

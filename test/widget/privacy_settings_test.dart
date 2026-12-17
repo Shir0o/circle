@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,7 +23,8 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(CircleApp(clock: clock, prefs: prefs));
     await tester.pumpAndSettle();
-    await settleFonts(tester);
+    await tester.runAsync(GoogleFonts.pendingFonts);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('tab-overview')));
     await tester.pumpAndSettle();
@@ -39,7 +41,8 @@ void main() {
 
     await tester.tap(find.text('View'));
     await tester.pumpAndSettle();
-    await settleFonts(tester);
+    await tester.runAsync(GoogleFonts.pendingFonts);
+    await tester.pumpAndSettle();
 
     expect(find.text('Notice at Collection'), findsOneWidget);
     expect(find.textContaining('CCPA/CPRA'), findsOneWidget);
@@ -56,6 +59,7 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     late PeopleProvider provider;
+    useEmptySecureStore();
     await tester.runAsync(() async {
       provider = PeopleProvider(prefs: prefs, clock: clock);
       await provider.init();
@@ -71,7 +75,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await settleFonts(tester);
+    await tester.runAsync(GoogleFonts.pendingFonts);
+    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.text('Delete all local data'),
@@ -83,6 +88,14 @@ void main() {
     expect(find.text('Delete all local data?'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    // Deleting also removes the keys from the secure store, which answers
+    // outside the test's fake time: let real time pass between frames.
+    for (var i = 0; i < 50 && provider.people.isNotEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
 
     expect(provider.people, isEmpty);

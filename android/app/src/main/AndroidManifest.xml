@@ -1,9 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Circle's data is encrypted with a key held in the Android Keystore,
+         which is never backed up or transferred. Restoring the data without
+         its key would only bring back a circle that cannot be opened, so
+         neither cloud backup (allowBackup) nor device-to-device transfer
+         (dataExtractionRules, Android 12+) copies app data. Passphrase
+         backups saved from Settings are ordinary files outside the app and
+         are the way to move a circle to a new phone. -->
     <application
         android:label="circle"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:targetApi="31">
         <activity
             android:name=".MainActivity"
             android:exported="true"
