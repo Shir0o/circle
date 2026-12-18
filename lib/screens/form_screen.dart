@@ -988,7 +988,6 @@ class _FormScreenState extends State<FormScreen> {
           Checkbox(
             key: const Key('age-estimate-checkbox'),
             value: _ageEstimated,
-            visualDensity: VisualDensity.compact,
             onChanged: (value) =>
                 setState(() => _ageEstimated = value ?? false),
           ),
