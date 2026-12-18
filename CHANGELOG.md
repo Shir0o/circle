@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/Shir0o/circle/compare/v1.9.2...v1.10.0) (2026-12-18)
+
+
+### Features
+
+* mark age-only birth years as estimates ([#96](https://github.com/Shir0o/circle/issues/96)) ([8858287](https://github.com/Shir0o/circle/commit/8858287aae591e988179c2656c3078528b644cd6))
+
 ## [1.9.2](https://github.com/Shir0o/circle/compare/v1.9.1...v1.9.2) (2026-12-17)
 
 
