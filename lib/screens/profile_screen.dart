@@ -229,6 +229,11 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  static String _ageText(Person person, int? age) {
+    if (age == null) return '—';
+    return person.isAgeEstimate ? '~$age yrs (est.)' : '$age yrs';
+  }
+
   Widget _identity(
     BuildContext context,
     DesignTokens tokens,
@@ -284,7 +289,7 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  '${meta.label} · ${age != null ? '$age yrs' : '—'}',
+                  '${meta.label} · ${_ageText(currentPerson, age)}',
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.nunito(

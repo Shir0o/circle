@@ -27,6 +27,7 @@ class _FormScreenState extends State<FormScreen> {
   int? _bMonth;
   bool _birthdayExpanded = false;
   bool _hasDay = false;
+  bool _ageEstimated = false;
   late TextEditingController _bDayController;
   late TextEditingController _bYearController;
   late TextEditingController _ageController;
@@ -53,6 +54,7 @@ class _FormScreenState extends State<FormScreen> {
     _bMonth = p?.bMonth;
     _birthdayExpanded = p?.hasBirthday ?? false;
     _hasDay = p?.bDay != null;
+    _ageEstimated = p?.isAgeEstimate ?? false;
     _bDayController = TextEditingController(text: p?.bDay?.toString() ?? '');
     _bYearController = TextEditingController(text: p?.bYear?.toString() ?? '');
     _ageController = TextEditingController();
@@ -189,6 +191,7 @@ class _FormScreenState extends State<FormScreen> {
       bMonth: bMonth,
       bDay: bDay,
       bYear: bYear,
+      ageEstimated: !_birthdayExpanded && bYear != null && _ageEstimated,
       year: _yearController.text.trim(),
       major: _majorController.text.trim(),
       school: _schoolController.text.trim(),
@@ -978,6 +981,25 @@ class _FormScreenState extends State<FormScreen> {
         hint: 'Age in years',
         keyboardType: TextInputType.number,
         validator: _validateAge,
+      ),
+      const SizedBox(height: 2),
+      Row(
+        children: [
+          Checkbox(
+            key: const Key('age-estimate-checkbox'),
+            value: _ageEstimated,
+            onChanged: (value) =>
+                setState(() => _ageEstimated = value ?? false),
+          ),
+          Text(
+            'Estimate',
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: tokens.muted,
+            ),
+          ),
+        ],
       ),
     ];
   }
