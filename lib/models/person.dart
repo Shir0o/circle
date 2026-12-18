@@ -8,6 +8,9 @@ class Person {
   final int? bMonth;
   final int? bDay;
   final int? bYear;
+
+  /// True when an age-only birth year is a guess rather than a stated age.
+  final bool ageEstimated;
   final String year;
   final String major;
   final String school;
@@ -26,6 +29,7 @@ class Person {
     this.bMonth,
     this.bDay,
     this.bYear,
+    this.ageEstimated = false,
     this.year = '',
     this.major = '',
     this.school = '',
@@ -84,11 +88,15 @@ class Person {
     return age;
   }
 
+  /// Whether the shown age is an estimate: only age-only people (no birthday
+  /// month) can be flagged, since a birthday pins the age down.
+  bool get isAgeEstimate => ageEstimated && bMonth == null && bYear != null;
+
   String subLine({required DateTime referenceDate}) {
     if (stage == LifeStage.kids) {
       final a = getAge(referenceDate: referenceDate);
       final parts = <String>[];
-      if (a != null) parts.add('Age $a');
+      if (a != null) parts.add(isAgeEstimate ? 'Age ~$a (est.)' : 'Age $a');
       if (grade.isNotEmpty) parts.add(grade);
       return parts.join(' · ');
     } else if (stage == LifeStage.teens) {
@@ -117,6 +125,7 @@ class Person {
       'bMonth': bMonth,
       'bDay': bDay,
       'bYear': bYear,
+      'ageEstimated': ageEstimated,
       'year': year,
       'major': major,
       'school': school,
@@ -138,6 +147,7 @@ class Person {
       bMonth: json['bMonth'] as int?,
       bDay: json['bDay'] as int?,
       bYear: json['bYear'] as int?,
+      ageEstimated: json['ageEstimated'] as bool? ?? false,
       year: json['year'] as String? ?? '',
       major: json['major'] as String? ?? '',
       school: json['school'] as String? ?? '',
@@ -166,6 +176,7 @@ class Person {
     int? bMonth,
     int? bDay,
     int? bYear,
+    bool? ageEstimated,
     String? year,
     String? major,
     String? school,
@@ -184,6 +195,7 @@ class Person {
       bMonth: bMonth ?? this.bMonth,
       bDay: bDay ?? this.bDay,
       bYear: bYear ?? this.bYear,
+      ageEstimated: ageEstimated ?? this.ageEstimated,
       year: year ?? this.year,
       major: major ?? this.major,
       school: school ?? this.school,

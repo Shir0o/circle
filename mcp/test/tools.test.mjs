@@ -169,3 +169,32 @@ test('add_people rejects bad input and overfilling the queue without writing', a
   assert.match(await write.add_people({ people: [{ name: 'A' }] }), /Queued 1 person/);
   assert.equal(puts, 1);
 });
+
+test('ageOnlyLabel shows age-only people and marks estimates', () => {
+  const now = new Date('2026-12-18T00:00:00Z');
+  assert.equal(__test__.ageOnlyLabel({ bYear: 2015 }, now), 'Age: 11 (born about 2015)');
+  assert.equal(
+    __test__.ageOnlyLabel({ bYear: 2015, ageEstimated: true }, now),
+    'Age: ~11 (estimate, born about 2015)',
+  );
+  assert.equal(__test__.ageOnlyLabel({ bYear: 2015, bMonth: 3 }, now), null);
+  assert.equal(__test__.ageOnlyLabel({ bYear: null }, now), null);
+  assert.equal(__test__.ageOnlyLabel({}, now), null);
+});
+
+test('get_person shows an estimated age for an age-only person', () => {
+  const ageOnly = createHandlers(
+    { updatedAt: '2026-12-11T00:00:00.000Z', people: [{ id: 9, name: 'Jo', stage: 'child', bYear: 2015, ageEstimated: true }] },
+    );
+  assert.match(ageOnly.get_person({ id: 9 }), /Age: ~\d+ \(estimate, born about 2015\)/);
+});
+
+test('update_person queues ageEstimated', async () => {
+  const store = new Map();
+  const env = { CIRCLE_DATA: { async get(k) { return store.get(k) ?? null; }, async put(k, v) { store.set(k, v); } } };
+  const write = createHandlers(snapshot, { env, writeEnabled: true });
+  await write.update_person({ id: 2, bYear: 2015, ageEstimated: true });
+  const queue = JSON.parse(store.get('requests'));
+  assert.equal(queue[0].changes.ageEstimated, true);
+  assert.equal(queue[0].changes.bYear, 2015);
+});

@@ -67,6 +67,18 @@ function ageOf(person, now = new Date()) {
   return age;
 }
 
+// Age-only people store an estimated birth year (no month); like the app,
+// their age is the calendar-year difference.
+function ageOnlyLabel(person, now = new Date()) {
+  if (person.bYear == null || person.bMonth != null) return null;
+  const year = Number(person.bYear);
+  if (!Number.isInteger(year)) return null;
+  const age = now.getUTCFullYear() - year;
+  return person.ageEstimated === true
+    ? `Age: ~${age} (estimate, born about ${year})`
+    : `Age: ${age} (born about ${year})`;
+}
+
 function turnsAge(person, now = new Date()) {
   const year = Number(person.bYear);
   const month = Number(person.bMonth);
@@ -163,6 +175,7 @@ const ADD_PERSON_PROPERTIES = {
   bMonth: { type: 'integer', minimum: 1, maximum: 12 },
   bDay: { type: 'integer', minimum: 1, maximum: 31 },
   bYear: { type: 'integer', minimum: 1900, maximum: 2100 },
+  ageEstimated: { type: 'boolean', description: 'True when an age-only birth year (bYear with no bMonth) is a guess, not a stated age. Circle shows the age as an estimate.' },
   year: { type: 'string' },
   major: { type: 'string' },
   school: { type: 'string' },
@@ -216,6 +229,7 @@ export const WRITE_TOOLS = [
         bMonth: { type: ['integer', 'null'], minimum: 1, maximum: 12 },
         bDay: { type: ['integer', 'null'], minimum: 1, maximum: 31 },
         bYear: { type: ['integer', 'null'], minimum: 1900, maximum: 2100 },
+        ageEstimated: { type: 'boolean', description: 'True when an age-only birth year (bYear with no bMonth) is a guess, not a stated age. Circle shows the age as an estimate.' },
         year: { type: 'string' },
         major: { type: 'string' },
         school: { type: 'string' },
@@ -286,6 +300,7 @@ export function createHandlers(snapshot, { env, writeEnabled = false } = {}) {
         `# ${fullName(person)}`,
         `id ${person.id} · ${stageLabel(person.stage)}`,
         birthday ? `Birthday: ${birthday}${age !== null ? ` (age ${age})` : ''}` : 'Birthday: not recorded',
+        !birthday && ageOnlyLabel(person, now),
         text(person, 'year') && `Year: ${text(person, 'year')}`,
         text(person, 'major') && `Major: ${text(person, 'major')}`,
         text(person, 'school') && `School: ${text(person, 'school')}`,
@@ -419,7 +434,7 @@ export function createHandlers(snapshot, { env, writeEnabled = false } = {}) {
 }
 
 const PERSON_FIELDS = [
-  'name', 'stage', 'bMonth', 'bDay', 'bYear', 'year', 'major', 'school',
+  'name', 'stage', 'bMonth', 'bDay', 'bYear', 'ageEstimated', 'year', 'major', 'school',
   'grade', 'occupation', 'location', 'interests', 'dietary', 'howKnow', 'notes',
 ];
 
@@ -483,4 +498,4 @@ function describeRequest(request) {
   return `- ${request.op}`;
 }
 
-export const __test__ = { birthdayLabel, daysUntilBirthday, ageOf, turnsAge, searchable };
+export const __test__ = { birthdayLabel, daysUntilBirthday, ageOf, ageOnlyLabel, turnsAge, searchable };

@@ -64,6 +64,44 @@ void main() {
       expect(person.getAge(referenceDate: DateTime(2030, 1, 1)), 9);
     });
 
+    test('flags an estimated age only for age-only people', () {
+      final guess = Person(
+        id: 1,
+        name: 'Sofia',
+        stage: LifeStage.kids,
+        bYear: 2021,
+        ageEstimated: true,
+      );
+      expect(guess.isAgeEstimate, isTrue);
+      expect(
+        guess.subLine(referenceDate: DateTime(2026, 7, 4)),
+        'Age ~5 (est.)',
+      );
+      // A birthday pins the age down, so the flag no longer applies.
+      final withBirthday = guess.copyWith(bMonth: 3);
+      expect(withBirthday.isAgeEstimate, isFalse);
+      expect(
+        Person(id: 2, name: 'Ana', stage: LifeStage.kids, bYear: 2021)
+            .isAgeEstimate,
+        isFalse,
+      );
+    });
+
+    test('round-trips ageEstimated and defaults it to false', () {
+      final guess = Person(
+        id: 1,
+        name: 'Sofia',
+        stage: LifeStage.kids,
+        bYear: 2021,
+        ageEstimated: true,
+      );
+      expect(Person.fromJson(guess.toJson()).ageEstimated, isTrue);
+      expect(
+        Person.fromJson({'id': 3, 'name': 'Old', 'stage': 'child'}).ageEstimated,
+        isFalse,
+      );
+    });
+
     test('subLine formatting per life stage', () {
       final refDate = DateTime(2026, 7, 4);
       final collegePerson = Person(
