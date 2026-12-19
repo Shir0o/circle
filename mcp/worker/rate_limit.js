@@ -1,6 +1,7 @@
 // Fixed-window, per-IP rate limiting for the public OAuth consent endpoint.
 // Counters live in the existing OAUTH_KV namespace with a short TTL so a
 // password guesser cannot flood /authorize or brute-force the access password.
+// Keys use a one-way hash of the client IP so raw addresses are not stored.
 const DEFAULT_LIMIT = 10;
 const DEFAULT_WINDOW_SECONDS = 60;
 
@@ -9,10 +10,10 @@ export async function rateLimit(request, env, options = {}) {
   const windowSeconds = options.windowSeconds ?? DEFAULT_WINDOW_SECONDS;
   const bucket = options.bucket ?? 'authorize';
   const now = options.now ?? Math.floor(Date.now() / 1000);
-  const ip = clientIp(request);
+  const ipHash = await hashedIp(request, env);
   const windowStart = now - (now % windowSeconds);
   const retryAfter = windowStart + windowSeconds - now;
-  const key = `ratelimit:${bucket}:${request.method}:${ip}:${windowStart}`;
+  const key = `ratelimit:${bucket}:${request.method}:${ipHash}:${windowStart}`;
 
   const kv = env?.OAUTH_KV;
   if (!kv) return { allowed: true, remaining: limit, retryAfter: 0 };
@@ -39,6 +40,31 @@ export async function rateLimit(request, env, options = {}) {
     // Best-effort counting; still answer the request.
   }
   return { allowed: true, remaining: Math.max(0, limit - count - 1), retryAfter: 0 };
+}
+
+async function hashedIp(request, env) {
+  const ip = clientIp(request);
+  const encoder = new TextEncoder();
+  const secret =
+    typeof env?.CIRCLE_SYNC_TOKEN === 'string' && env.CIRCLE_SYNC_TOKEN
+      ? env.CIRCLE_SYNC_TOKEN
+      : null;
+  let digest;
+  if (secret) {
+    const key = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    );
+    digest = await crypto.subtle.sign('HMAC', key, encoder.encode(ip));
+  } else {
+    digest = await crypto.subtle.digest('SHA-256', encoder.encode(ip));
+  }
+  return Array.from(new Uint8Array(digest).slice(0, 16), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
 }
 
 function clientIp(request) {

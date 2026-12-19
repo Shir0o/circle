@@ -44,13 +44,20 @@ class PrivacyScreen extends StatelessWidget {
             body:
                 'Circle stores the people you add on this device: name, life '
                 'stage (which may indicate a person is a minor), optional '
-                'birthday, and details you choose to enter such as school, '
-                'occupation, location, interests, dietary needs, how you know '
-                'them, and notes.\n\n'
+                'birthday, optional age in years (stored as an estimated '
+                'birth year — current year minus age — plus an optional '
+                'estimate flag), and details you choose to enter such as '
+                'school, occupation, location, interests, dietary needs, how '
+                'you know them, and notes. Estimated birth years and estimate '
+                'flags may be included in published MCP snapshots.\n\n'
                 'Your circle is encrypted at rest on this device with a key '
                 'kept in the platform secure store where one is available. '
                 'Circle does not sell data, show ads, or use analytics or '
-                'tracking.',
+                'tracking.\n\n'
+                'For rate limiting on the MCP Worker’s /authorize endpoint, '
+                'the Worker processes a short-lived one-way hash of your IP '
+                'address and stores it in Cloudflare KV for 60–120 seconds; '
+                'raw IP addresses are not stored.',
           ),
           FutureBuilder<bool>(
             future: SecureCircleKeyStore.keyKeptInAppStorage(),
@@ -88,11 +95,17 @@ class PrivacyScreen extends StatelessWidget {
                 'HTTPS to the Cloudflare-hosted MCP Worker, where it can be '
                 'read or have changes queued by an AI app (such as Claude or '
                 'another MCP client) that you connect and authorize. The sync '
-                'token is stored encrypted on this device. You can delete the '
-                'saved token here, revoke existing AI connections by calling '
-                'the Worker’s /revoke-grants endpoint with your sync token, or '
-                'remove the Worker deployment or rotate its secrets to revoke '
-                'access.',
+                'token is stored encrypted on this device. To stop syncing, '
+                'clear the Sync token field under Settings → AI apps (MCP), '
+                'then tap Publish now or Check to save it, or use Delete all '
+                'local data under Settings → Privacy & data. Clearing the '
+                'token does not revoke existing OAuth grants: revoke them by '
+                'calling the Worker’s POST /revoke-grants endpoint with your '
+                'CIRCLE_SYNC_TOKEN, or by deleting the Worker deployment or '
+                'its KV namespaces. Rotating Worker secrets does not revoke '
+                'existing OAuth grants (rotating MCP_ACCESS_PASSWORD only '
+                'stops new authorizations; rotating CIRCLE_SYNC_TOKEN stops '
+                'publishing).',
           ),
           const SizedBox(height: 14),
           _card(

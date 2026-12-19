@@ -64,3 +64,15 @@ test('rateLimit fails open when OAUTH_KV is missing', async () => {
   const result = await rateLimit(request(), {}, { limit: 1 });
   assert.equal(result.allowed, true);
 });
+
+test('rateLimit keys KV counters by hashed IP, not the raw address', async () => {
+  const env = { OAUTH_KV: fakeKv() };
+  await rateLimit(request('POST', '192.0.2.10'), env, {
+    limit: 1,
+    now: 1699999980,
+  });
+  const keys = [...env.OAUTH_KV.store.keys()];
+  assert.equal(keys.length, 1);
+  assert.match(keys[0], /^ratelimit:authorize:POST:[0-9a-f]{32}:\d+$/);
+  assert.equal(keys[0].includes('192.0.2.10'), false);
+});
