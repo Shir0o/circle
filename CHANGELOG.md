@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.1](https://github.com/Shir0o/circle/compare/v1.10.0...v1.10.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **privacy:** hash rate-limit IPs and align privacy notices ([#98](https://github.com/Shir0o/circle/issues/98)) ([9e9fbf0](https://github.com/Shir0o/circle/commit/9e9fbf0c51bc0a51cc5f3c0a66e4efe128ef72d4))
+
 ## [1.10.0](https://github.com/Shir0o/circle/compare/v1.9.2...v1.10.0) (2026-12-18)
 
 
