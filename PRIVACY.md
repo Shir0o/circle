@@ -16,6 +16,9 @@ When you add a person to Circle, you may enter:
 - life stage (Kids, Teens, College, or Working — this can indicate that a
   person is a minor);
 - optional birthday (full date, month and year, or none);
+- optional age in years — when you enter an age instead of a birthday,
+  Circle derives and stores an estimated birth year (the current year minus
+  that age) and an optional estimate flag;
 - optional details you choose to enter, such as school, grade, major,
   occupation, location, interests, dietary needs, how you know them, and
   free-form notes.
@@ -26,6 +29,13 @@ information and does not share it for cross-context behavioral advertising,
 does not show advertising, and includes no analytics or tracking SDKs. This
 notice is shown before you add a person in the app and under **Settings →
 Privacy & data → Privacy policy & notice**.
+
+The estimated birth year and estimate flag are stored with your circle and may
+be included in published MCP snapshots. To rate-limit the MCP Worker's
+`/authorize` endpoint, the Worker also processes a one-way hash of the client
+IP address (keyed with a Worker secret where configured) and keeps only the
+hashed value and a counter in Cloudflare KV for 60–120 seconds; raw IP
+addresses are not stored there.
 
 ## Where data is stored and how it is protected
 
