@@ -8,6 +8,7 @@ import '../models/clock.dart';
 import '../models/life_stage.dart';
 import '../models/overview_stats.dart';
 import '../models/person.dart';
+import '../models/quick_add.dart';
 import '../services/circle_crypto.dart';
 import '../services/circle_mcp.dart';
 
@@ -447,6 +448,26 @@ class PeopleProvider extends ChangeNotifier {
       selected: _selectedPerson?.id == id ? null : _selectedPerson,
     );
   });
+
+  /// Saves a quick-add line: new people are added and people already in the
+  /// circle get its dated note. On failure this throws and nothing changes.
+  Future<void> quickAdd(QuickAddLine line, List<QuickAddEntry> entries) =>
+      _enqueue(() async {
+        await init();
+        final next = applyQuickAdd(
+          _people,
+          entries,
+          line: line,
+          today: _clock.today,
+        );
+        final selectedId = _selectedPerson?.id;
+        await _commit(
+          next,
+          selected: selectedId == null
+              ? null
+              : next.where((person) => person.id == selectedId).firstOrNull,
+        );
+      });
 
   /// Apply queued MCP changes. MCP never edits Circle directly; the app does,
   /// so a person can review the result. Invalid requests are skipped and stay

@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/design_tokens.dart';
 import 'directory_screen.dart';
 import 'overview_screen.dart';
 import 'form_screen.dart';
+import 'quick_add_sheet.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -13,7 +15,46 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
+  /// Android's Quick add shortcut, tile and widget open Circle through this.
+  static const _launchChannel = MethodChannel('circle/launch');
+
   int _currentIndex = 0;
+  bool _quickAddOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _launchChannel.setMethodCallHandler((call) async {
+      if (call.method == 'quickAdd') _openQuickAdd();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeLaunchQuickAdd());
+  }
+
+  @override
+  void dispose() {
+    _launchChannel.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  /// Opens quick add when Circle was launched for it.
+  Future<void> _takeLaunchQuickAdd() async {
+    bool? launched;
+    try {
+      launched = await _launchChannel.invokeMethod<bool>('takeQuickAdd');
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+    if (launched == true) _openQuickAdd();
+  }
+
+  Future<void> _openQuickAdd() async {
+    if (!mounted || _quickAddOpen) return;
+    _quickAddOpen = true;
+    await showQuickAddSheet(context);
+    _quickAddOpen = false;
+  }
 
   void _switchTab(int index) {
     setState(() => _currentIndex = index);
@@ -60,6 +101,7 @@ class _MainScreenState extends State<MainScreen> {
       bottomNavigationBar: _CircleTabBar(
         currentIndex: _currentIndex,
         onSelect: _handleTab,
+        onQuickAdd: _openQuickAdd,
       ),
     );
   }
@@ -68,8 +110,13 @@ class _MainScreenState extends State<MainScreen> {
 class _CircleTabBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onSelect;
+  final VoidCallback onQuickAdd;
 
-  const _CircleTabBar({required this.currentIndex, required this.onSelect});
+  const _CircleTabBar({
+    required this.currentIndex,
+    required this.onSelect,
+    required this.onQuickAdd,
+  });
 
   static const _tabs = [
     (label: 'Directory', icon: Icons.people_outline_rounded),
@@ -120,11 +167,14 @@ class _CircleTabBar extends StatelessWidget {
           Semantics(
             button: true,
             label: 'Add',
+            onLongPressHint: 'Quick add',
             excludeSemantics: true,
             onTap: () => onSelect(2),
+            onLongPress: onQuickAdd,
             child: GestureDetector(
               key: const Key('tab-add'),
               onTap: () => onSelect(2),
+              onLongPress: onQuickAdd,
               child: Container(
                 width: 64,
                 height: 64,
