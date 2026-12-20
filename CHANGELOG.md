@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/Shir0o/circle/compare/v1.10.1...v1.11.0) (2026-12-20)
+
+
+### Features
+
+* quick add people from one line ([#100](https://github.com/Shir0o/circle/issues/100)) ([b0f20fa](https://github.com/Shir0o/circle/commit/b0f20fa3b14c23a86bbc42d8a0881ee26fb0868e))
+
 ## [1.10.1](https://github.com/Shir0o/circle/compare/v1.10.0...v1.10.1) (2026-12-19)
 
 
