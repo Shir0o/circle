@@ -127,14 +127,14 @@ extension StageColors on LifeStage {
     LifeStage.kids => const Color(0xFFFEF1CF),
     LifeStage.teens => const Color(0xFFFFE0EC),
     LifeStage.college => const Color(0xFFECE6FF),
-    LifeStage.working => const Color(0xFFD6F5EA),
+    LifeStage.adult => const Color(0xFFD6F5EA),
   };
 
   Color get color => switch (this) {
     LifeStage.kids => const Color(0xFFB27A00),
     LifeStage.teens => const Color(0xFFC13567),
     LifeStage.college => const Color(0xFF5B3EDA),
-    LifeStage.working => const Color(0xFF0B7A56),
+    LifeStage.adult => const Color(0xFF0B7A56),
   };
 
   /// Translucent tinted pill surface for the given brightness. Dark mode uses
@@ -145,7 +145,7 @@ extension StageColors on LifeStage {
       LifeStage.kids => const Color(0x26F5B700),
       LifeStage.teens => const Color(0x29FF5D8F),
       LifeStage.college => const Color(0x2E7C5CFC),
-      LifeStage.working => const Color(0x2612B981),
+      LifeStage.adult => const Color(0x2612B981),
     };
   }
 
@@ -156,7 +156,7 @@ extension StageColors on LifeStage {
       LifeStage.kids => const Color(0xFFF0C24A),
       LifeStage.teens => const Color(0xFFFF8DB2),
       LifeStage.college => const Color(0xFFB5A3FF),
-      LifeStage.working => const Color(0xFF43CE9E),
+      LifeStage.adult => const Color(0xFF43CE9E),
     };
   }
 
@@ -164,13 +164,13 @@ extension StageColors on LifeStage {
     LifeStage.kids => const Color(0xFFF5B700),
     LifeStage.teens => const Color(0xFFFF5D8F),
     LifeStage.college => const Color(0xFF7C5CFC),
-    LifeStage.working => const Color(0xFF12B981),
+    LifeStage.adult => const Color(0xFF12B981),
   };
 
   Color get avatarColor => switch (this) {
     LifeStage.kids => const Color(0xFF3A2C00),
     LifeStage.teens => const Color(0xFF4A0A22),
     LifeStage.college => const Color(0xFF1E1147),
-    LifeStage.working => const Color(0xFF04331F),
+    LifeStage.adult => const Color(0xFF04331F),
   };
 }

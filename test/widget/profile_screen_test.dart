@@ -169,7 +169,7 @@ void main() {
       Person(
         id: 1,
         name: 'Diego Morales',
-        stage: LifeStage.working,
+        stage: LifeStage.adult,
         bMonth: 4,
         bDay: 2,
         bYear: 1994,

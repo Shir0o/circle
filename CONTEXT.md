@@ -13,7 +13,7 @@ The full set of people you have saved.
 _Avoid_: Directory, contact list
 
 **Life stage**:
-The broad phase a person is in — Kids, Teens, College, or Working. It decides which extra details the app shows for them.
+The broad phase a person is in — Kids, Teens, College, or Adult. It decides which extra details the app shows for them.
 _Avoid_: Age group, category
 
 **Birthday**:

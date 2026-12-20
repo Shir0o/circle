@@ -54,6 +54,7 @@ const handlers = createHandlers(snapshot);
 test('search_people finds name, school, interests, and stage', () => {
   assert.match(handlers.search_people({ query: 'biology' }), /Alice Johnson/);
   assert.match(handlers.search_people({ query: 'soccer' }), /Cara Diaz/);
+  assert.match(handlers.search_people({ stage: 'adult' }), /Ben Lee/);
   assert.match(handlers.search_people({ stage: 'working' }), /Ben Lee/);
   assert.match(handlers.search_people({ stage: 'teen' }), /Cara Diaz/);
   assert.match(handlers.search_people({ stage: 'teens' }), /Cara Diaz/);
@@ -79,7 +80,7 @@ test('upcoming_birthdays keeps day-less birthdays separate', () => {
 test('circle_overview counts stages and locations', () => {
   const result = handlers.circle_overview();
   assert.match(result, /College: 1/);
-  assert.match(result, /Working: 1/);
+  assert.match(result, /Adult: 1/);
   assert.match(result, /Dorm A: 2/);
 });
 
@@ -118,6 +119,18 @@ test('write handlers queue requests instead of editing the snapshot', async () =
   assert.equal(queue[0].person.stage, 'teen');
   assert.equal(queue[1].changes.occupation, 'Principal');
   assert.match(await write.list_pending_changes(), /3 changes waiting/);
+});
+
+test('adult is stored as working so every Circle copy reads it', async () => {
+  const store = new Map();
+  const env = { CIRCLE_DATA: { async get(k) { return store.get(k) ?? null; }, async put(k, v) { store.set(k, v); } } };
+  const write = createHandlers(snapshot, { env, writeEnabled: true });
+  await write.update_person({ id: 1, stage: 'adult' });
+  await write.add_person({ name: 'Fay Ono', stage: 'adult' });
+  const queue = JSON.parse(store.get('requests'));
+  assert.equal(queue[0].changes.stage, 'working');
+  assert.equal(queue[1].person.stage, 'working');
+  assert.match(handlers.get_person({ id: 2 }), /Adult/);
 });
 
 test('write handlers reject missing ids and missing names', async () => {

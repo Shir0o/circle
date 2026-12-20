@@ -17,7 +17,7 @@ void main() {
       final person2 = Person(
         id: 2,
         name: 'Jordan',
-        stage: LifeStage.working,
+        stage: LifeStage.adult,
         bMonth: 7,
         bDay: 8,
       );
@@ -49,7 +49,7 @@ void main() {
       final person2 = Person(
         id: 2,
         name: 'Jordan Ellis',
-        stage: LifeStage.working,
+        stage: LifeStage.adult,
         bMonth: 8,
         bDay: 10,
         bYear: 2000,
@@ -122,7 +122,7 @@ void main() {
       final workingPerson = Person(
         id: 2,
         name: 'Noah',
-        stage: LifeStage.working,
+        stage: LifeStage.adult,
         bMonth: 9,
         bDay: 14,
         occupation: 'Software Engineer',
@@ -182,21 +182,21 @@ void main() {
       expect(LifeStage.kids.serialized, 'child');
       expect(LifeStage.teens.serialized, 'teen');
       expect(LifeStage.college.serialized, 'college');
-      expect(LifeStage.working.serialized, 'working');
+      expect(LifeStage.adult.serialized, 'working');
     });
 
     test('exposes the display labels', () {
       expect(LifeStage.kids.label, 'Kids');
       expect(LifeStage.teens.label, 'Teens');
       expect(LifeStage.college.label, 'College');
-      expect(LifeStage.working.label, 'Working');
+      expect(LifeStage.adult.label, 'Adult');
     });
 
     test('fromStorage resolves each known storage string', () {
       expect(LifeStage.fromStorage('child'), LifeStage.kids);
       expect(LifeStage.fromStorage('teen'), LifeStage.teens);
       expect(LifeStage.fromStorage('college'), LifeStage.college);
-      expect(LifeStage.fromStorage('working'), LifeStage.working);
+      expect(LifeStage.fromStorage('working'), LifeStage.adult);
     });
 
     test('fromStorage falls back to College for unknown values', () {
@@ -239,7 +239,7 @@ void main() {
     final noBirthday = Person(
       id: 1,
       name: 'No Birthday',
-      stage: LifeStage.working,
+      stage: LifeStage.adult,
     );
 
     test('reports no birthday and produces no dates', () {
@@ -271,7 +271,7 @@ void main() {
     final dayLess = Person(
       id: 1,
       name: 'Day Less',
-      stage: LifeStage.working,
+      stage: LifeStage.adult,
       bMonth: 8,
       bYear: 1990,
     );
@@ -287,7 +287,7 @@ void main() {
       final passed = Person(
         id: 2,
         name: 'Passed',
-        stage: LifeStage.working,
+        stage: LifeStage.adult,
         bMonth: 4,
         bYear: 1990,
       );
@@ -309,7 +309,7 @@ void main() {
       final full = Person(
         id: 3,
         name: 'Full',
-        stage: LifeStage.working,
+        stage: LifeStage.adult,
         bMonth: 5,
         bDay: 20,
         bYear: 2003,
@@ -319,7 +319,7 @@ void main() {
       final noYear = Person(
         id: 4,
         name: 'No Year',
-        stage: LifeStage.working,
+        stage: LifeStage.adult,
         bMonth: 5,
         bDay: 20,
       );

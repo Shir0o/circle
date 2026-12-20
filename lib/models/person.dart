@@ -113,7 +113,7 @@ class Person {
       ];
       return parts.join(' · ');
     } else {
-      return occupation.isNotEmpty ? occupation : 'Working';
+      return occupation.isNotEmpty ? occupation : 'Adult';
     }
   }
 
