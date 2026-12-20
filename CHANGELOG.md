@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/Shir0o/circle/compare/v1.11.0...v1.12.0) (2026-12-20)
+
+
+### Features
+
+* show the Working life stage as Adult ([#102](https://github.com/Shir0o/circle/issues/102)) ([d4f011b](https://github.com/Shir0o/circle/commit/d4f011bf54d7f8f2dcc3f261e8f26f1a064d9ee2))
+
 ## [1.11.0](https://github.com/Shir0o/circle/compare/v1.10.1...v1.11.0) (2026-12-20)
 
 
