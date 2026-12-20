@@ -20,7 +20,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
     ('child', 'Kids'),
     ('teen', 'Teens'),
     ('college', 'College'),
-    ('working', 'Working'),
+    ('working', 'Adult'),
   ];
 
   final TextEditingController _searchController = TextEditingController();

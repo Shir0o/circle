@@ -40,7 +40,7 @@ void main() {
         person(id: 1, name: 'Sofia', stage: LifeStage.kids),
         person(id: 2, name: 'Leo', stage: LifeStage.kids),
         person(id: 3, name: 'Noah', stage: LifeStage.teens),
-        person(id: 4, name: 'Maya', stage: LifeStage.working),
+        person(id: 4, name: 'Maya', stage: LifeStage.adult),
       ], DateTime(2026, 7, 4));
 
       final kids = stats.stageStats.firstWhere(

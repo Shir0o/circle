@@ -4,13 +4,13 @@
 [![Dart](https://img.shields.io/badge/Dart-3.12.2-0175C2?logo=dart)](https://dart.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Circle** is a modern, responsive cross-platform people tracking application built with Flutter. It helps you keep track of your people across life stages (`Kids`, `Teens`, `College`, `Working`), celebrate upcoming birthdays, manage dietary preferences and contact connections, and view demographics across your circle.
+**Circle** is a modern, responsive cross-platform people tracking application built with Flutter. It helps you keep track of your people across life stages (`Kids`, `Teens`, `College`, `Adult`), celebrate upcoming birthdays, manage dietary preferences and contact connections, and view demographics across your circle.
 
 ---
 
 ## ✨ Features
 
-- 👥 **People Directory**: Fast real-time search, life stage filter chips (`All`, `Kids`, `Teens`, `College`, `Working`), and detailed person cards.
+- 👥 **People Directory**: Fast real-time search, life stage filter chips (`All`, `Kids`, `Teens`, `College`, `Adult`), and detailed person cards.
 - 👤 **Detailed Profiles**: Full view of education (Year/Major/School), career, birthday, location, interests, dietary preferences, and personal notes.
 - ✏️ **Dynamic Person Form**: Add or edit person details with stage-specific inputs, date picker, and tag management.
 - 🎂 **Upcoming Birthdays**: Sorted list of upcoming birthdays with days until celebration, turning age calculations, and highlight indicators for birthdays within 30 days.

@@ -230,7 +230,7 @@ void main() {
         person(
           id: 2,
           name: 'Diego Morales',
-          stage: LifeStage.working,
+          stage: LifeStage.adult,
           bMonth: 4,
         ),
       ],
@@ -287,7 +287,7 @@ void main() {
         Person(
           id: 2,
           name: 'Day Less',
-          stage: LifeStage.working,
+          stage: LifeStage.adult,
           bMonth: 8,
           bYear: 1990,
         ),
@@ -305,7 +305,7 @@ void main() {
       tester,
       people: [
         person(id: 1, name: 'Maya Chen', stage: LifeStage.college),
-        person(id: 2, name: 'Diego Morales', stage: LifeStage.working),
+        person(id: 2, name: 'Diego Morales', stage: LifeStage.adult),
       ],
     );
 

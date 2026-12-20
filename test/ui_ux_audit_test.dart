@@ -80,7 +80,7 @@ final _people = <Person>[
   Person(
     id: 2,
     name: 'Diego Morales',
-    stage: LifeStage.working,
+    stage: LifeStage.adult,
     bMonth: 7,
     bDay: 18,
     bYear: 1991,

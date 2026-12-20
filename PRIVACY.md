@@ -13,7 +13,7 @@ in this repository.
 When you add a person to Circle, you may enter:
 
 - name (required);
-- life stage (Kids, Teens, College, or Working — this can indicate that a
+- life stage (Kids, Teens, College, or Adult — this can indicate that a
   person is a minor);
 - optional birthday (full date, month and year, or none);
 - optional age in years — when you enter an age instead of a birthday,

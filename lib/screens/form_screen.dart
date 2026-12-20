@@ -1060,7 +1060,7 @@ class _FormScreenState extends State<FormScreen> {
             hint: 'e.g. Lincoln HS',
           ),
         ];
-      case LifeStage.working:
+      case LifeStage.adult:
         return [
           _microLabel(tokens, 'Occupation'),
           const SizedBox(height: 8),

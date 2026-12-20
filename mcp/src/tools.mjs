@@ -6,10 +6,11 @@ const STAGE_LABELS = {
   child: 'Kids',
   teen: 'Teens',
   college: 'College',
-  working: 'Working',
+  working: 'Adult',
 };
 
-const STAGE_ALIASES = { kids: 'child', teens: 'teen', child: 'child', teen: 'teen' };
+// Circle stores the Adult stage as 'working', so 'adult' maps onto it.
+const STAGE_ALIASES = { kids: 'child', teens: 'teen', child: 'child', teen: 'teen', adult: 'working' };
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -134,8 +135,8 @@ export const TOOLS = [
         query: { type: 'string', description: 'Words to search for; empty lists everyone.' },
         stage: {
           type: 'string',
-          enum: ['child', 'teen', 'college', 'working'],
-          description: 'Optional life stage: child (Kids), teen (Teens), college, or working.',
+          enum: ['child', 'teen', 'college', 'adult'],
+          description: 'Optional life stage: child (Kids), teen (Teens), college, or adult.',
         },
         limit: { type: 'integer', minimum: 1, maximum: 50, default: 10 },
       },
@@ -171,7 +172,7 @@ export const TOOLS = [
 
 const ADD_PERSON_PROPERTIES = {
   name: { type: 'string', description: 'Required full name.' },
-  stage: { type: 'string', enum: ['child', 'teen', 'college', 'working'], default: 'college' },
+  stage: { type: 'string', enum: ['child', 'teen', 'college', 'adult'], default: 'college' },
   bMonth: { type: 'integer', minimum: 1, maximum: 12 },
   bDay: { type: 'integer', minimum: 1, maximum: 31 },
   bYear: { type: 'integer', minimum: 1900, maximum: 2100 },
@@ -225,7 +226,7 @@ export const WRITE_TOOLS = [
       properties: {
         id: { type: 'integer', description: 'Circle person id from search_people.' },
         name: { type: 'string' },
-        stage: { type: 'string', enum: ['child', 'teen', 'college', 'working'] },
+        stage: { type: 'string', enum: ['child', 'teen', 'college', 'adult'] },
         bMonth: { type: ['integer', 'null'], minimum: 1, maximum: 12 },
         bDay: { type: ['integer', 'null'], minimum: 1, maximum: 31 },
         bYear: { type: ['integer', 'null'], minimum: 1900, maximum: 2100 },

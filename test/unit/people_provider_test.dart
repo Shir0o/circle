@@ -65,7 +65,7 @@ void main() {
   Person person({
     required int id,
     required String name,
-    LifeStage stage = LifeStage.working,
+    LifeStage stage = LifeStage.adult,
     int bMonth = 1,
     int bDay = 1,
     int? bYear,
@@ -867,11 +867,11 @@ void main() {
 
     test('people without a birthday are not counted this month', () async {
       final stored = [
-        Person(id: 1, name: 'No Birthday', stage: LifeStage.working),
+        Person(id: 1, name: 'No Birthday', stage: LifeStage.adult),
         Person(
           id: 2,
           name: 'Day Less',
-          stage: LifeStage.working,
+          stage: LifeStage.adult,
           bMonth: 8,
           bYear: 1990,
         ),
@@ -892,7 +892,7 @@ void main() {
         Person(
           id: 1,
           name: 'Day Less July',
-          stage: LifeStage.working,
+          stage: LifeStage.adult,
           bMonth: 7,
           bYear: 1990,
         ),
