@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_add_short">Quick add</string>
+    <string name="quick_add_long">Quick add people</string>
+    <string name="quick_add_hint">Type who you met…</string>
+    <string name="quick_add_widget_description">Opens Circle\'s quick add</string>
+</resources>
