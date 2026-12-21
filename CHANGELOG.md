@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.1](https://github.com/Shir0o/circle/compare/v1.12.0...v1.12.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ui:** align profile edit button to trailing edge ([#104](https://github.com/Shir0o/circle/issues/104)) ([c58028d](https://github.com/Shir0o/circle/commit/c58028df1578c98bc1f1e6b80275f641dfa7ca45))
+
 ## [1.12.0](https://github.com/Shir0o/circle/compare/v1.11.0...v1.12.0) (2026-12-20)
 
 
