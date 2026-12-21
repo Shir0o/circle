@@ -392,6 +392,12 @@ void main() {
         );
         expect(find.byKey(const Key('circle-tab-bar')), findsNothing);
 
+        final backRect = tester.getRect(find.byKey(const Key('profile-back')));
+        final editRect = tester.getRect(find.byKey(const Key('profile-edit')));
+        expect(backRect.left, closeTo(22.0, 0.5));
+        expect(editRect.left, greaterThan(backRect.right + 8));
+        expect(editRect.right, closeTo(variant.size.width - 22, 0.5));
+
         await _expectAccessibilityGuidelines(tester);
         await _maybeStepGolden(
           tester,

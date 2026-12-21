@@ -149,40 +149,43 @@ class ProfileScreen extends StatelessWidget {
   ) {
     return Row(
       children: [
-        Flexible(
-          child: InkWell(
-            key: const Key('profile-back'),
-            onTap: () => Navigator.pop(context),
-            borderRadius: BorderRadius.circular(999),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '‹',
-                      style: GoogleFonts.nunito(
-                        fontSize: 22,
-                        height: 1,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.muted,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        'People',
-                        overflow: TextOverflow.ellipsis,
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: InkWell(
+              key: const Key('profile-back'),
+              onTap: () => Navigator.pop(context),
+              borderRadius: BorderRadius.circular(999),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '‹',
                         style: GoogleFonts.nunito(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 22,
+                          height: 1,
+                          fontWeight: FontWeight.w600,
                           color: tokens.muted,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'People',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.nunito(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
