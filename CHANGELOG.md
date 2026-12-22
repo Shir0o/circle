@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.2](https://github.com/Shir0o/circle/compare/v1.12.1...v1.12.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **privacy:** add quick-add notice and drop unkeyed IP hash ([#108](https://github.com/Shir0o/circle/issues/108)) ([869146c](https://github.com/Shir0o/circle/commit/869146c99833151ccedf3195353adaa5916eea91))
+
 ## [1.12.1](https://github.com/Shir0o/circle/compare/v1.12.0...v1.12.1) (2026-12-21)
 
 
