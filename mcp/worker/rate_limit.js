@@ -1,7 +1,8 @@
 // Fixed-window, per-IP rate limiting for the public OAuth consent endpoint.
 // Counters live in the existing OAUTH_KV namespace with a short TTL so a
 // password guesser cannot flood /authorize or brute-force the access password.
-// Keys use a one-way hash of the client IP so raw addresses are not stored.
+// Keys use an HMAC of the client IP with a configured secret, or a constant
+// non-IP bucket when no secret is configured, so raw addresses are not stored.
 const DEFAULT_LIMIT = 10;
 const DEFAULT_WINDOW_SECONDS = 60;
 
@@ -43,25 +44,21 @@ export async function rateLimit(request, env, options = {}) {
 }
 
 async function hashedIp(request, env) {
+  const secret =
+    (typeof env?.RATE_LIMIT_SECRET === 'string' && env.RATE_LIMIT_SECRET) ||
+    (typeof env?.CIRCLE_SYNC_TOKEN === 'string' && env.CIRCLE_SYNC_TOKEN) ||
+    null;
+  if (!secret) return 'unkeyed';
   const ip = clientIp(request);
   const encoder = new TextEncoder();
-  const secret =
-    typeof env?.CIRCLE_SYNC_TOKEN === 'string' && env.CIRCLE_SYNC_TOKEN
-      ? env.CIRCLE_SYNC_TOKEN
-      : null;
-  let digest;
-  if (secret) {
-    const key = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(secret),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign'],
-    );
-    digest = await crypto.subtle.sign('HMAC', key, encoder.encode(ip));
-  } else {
-    digest = await crypto.subtle.digest('SHA-256', encoder.encode(ip));
-  }
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const digest = await crypto.subtle.sign('HMAC', key, encoder.encode(ip));
   return Array.from(new Uint8Array(digest).slice(0, 16), (b) =>
     b.toString(16).padStart(2, '0'),
   ).join('');
