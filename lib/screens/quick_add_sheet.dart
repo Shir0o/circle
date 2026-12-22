@@ -7,6 +7,7 @@ import '../models/quick_add.dart';
 import '../providers/people_provider.dart';
 import '../theme/design_tokens.dart';
 import 'form_screen.dart';
+import 'privacy_screen.dart';
 
 /// Opens quick add: one line such as
 /// `Mario, Brittney @ Costco Santa Ana - talked about NACT`.
@@ -133,9 +134,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
     final count = entries.length;
 
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
         child: Column(
@@ -228,11 +227,11 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
               ),
             ],
             const SizedBox(height: 14),
+            _privacyNotice(tokens),
+            const SizedBox(height: 14),
             FilledButton(
               key: const Key('quick-add-save'),
-              onPressed: canSave
-                  ? () => _save(provider, line, entries)
-                  : null,
+              onPressed: canSave ? () => _save(provider, line, entries) : null,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 backgroundColor: tokens.accentDeep,
@@ -259,6 +258,45 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
               child: const Text('Open the full form instead'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _privacyNotice(DesignTokens tokens) {
+    return Material(
+      color: tokens.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: const Key('quick-add-privacy-notice'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen())),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: tokens.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Circle stores what you enter here on this device. '
+                  'Notice at Collection',
+                  style: GoogleFonts.nunito(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.muted,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded, size: 20, color: tokens.muted),
+            ],
+          ),
         ),
       ),
     );
