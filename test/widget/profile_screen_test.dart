@@ -163,6 +163,24 @@ void main() {
     expect(value.width, greaterThan(50));
   });
 
+  testWidgets('header sits just below the status bar', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding = const FakeViewPadding(top: 48);
+    addTearDown(tester.view.reset);
+
+    await openProfile(tester, collegePerson());
+
+    for (final key in ['profile-back', 'profile-edit']) {
+      expect(
+        tester.getRect(find.byKey(Key(key))).top,
+        inInclusiveRange(48, 60),
+      );
+    }
+  });
+
   testWidgets('working rows show Occupation', (WidgetTester tester) async {
     await openProfile(
       tester,

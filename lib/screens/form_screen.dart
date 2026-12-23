@@ -284,7 +284,6 @@ class _FormScreenState extends State<FormScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const SizedBox(height: 44),
             _header(tokens, isEditing),
             Expanded(
               child: Form(
