@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.1](https://github.com/Shir0o/circle/compare/v1.13.0...v1.13.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **ui:** trim the empty gap above the form and profile headers ([#110](https://github.com/Shir0o/circle/issues/110)) ([e9f4248](https://github.com/Shir0o/circle/commit/e9f42483019a8b2bec5d83e9b74bd6c443772464))
+
 ## [1.13.0](https://github.com/Shir0o/circle/compare/v1.12.2...v1.13.0) (2026-12-23)
 
 
