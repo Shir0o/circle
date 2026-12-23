@@ -5,21 +5,31 @@ import 'person.dart';
 import 'title_case.dart';
 
 /// One quick-add line, such as
-/// `Mario, Brittney, Kaylee @ Costco Santa Ana - talked about NACT`.
+/// `Mario from Santa Ana, Leo from Tustin @ Costco - talked about NACT`.
 ///
-/// Names are separated by commas, the place follows `@`, and the note follows
-/// a dash with a space on each side (so `Mary-Jane` stays one name). The place
-/// and the note are both optional.
+/// Names are separated by commas, and each can be followed by `from` and the
+/// city that person lives in. The place they were met follows `@`, and the
+/// note follows a dash with a space on each side (so `Mary-Jane` stays one
+/// name). The cities, the place and the note are all optional.
 class QuickAddLine {
-  const QuickAddLine({required this.names, this.place = '', this.note = ''});
+  const QuickAddLine({required this.people, this.place = '', this.note = ''});
 
-  final List<String> names;
+  /// Each typed name with the city after it, or an empty city.
+  final List<({String name, String city})> people;
+
+  /// Where they were met. It goes in the note, never in a person's location.
   final String place;
   final String note;
+
+  Iterable<String> get names => people.map((person) => person.name);
 
   static final RegExp _noteDash = RegExp(r'\s[-\u2013\u2014]\s');
   static final RegExp _nameSeparator = RegExp(r'[,\n]');
   static final RegExp _spaces = RegExp(r'\s+');
+  static final RegExp _fromCity = RegExp(
+    r'^(.+?) from(?: (.+))?$',
+    caseSensitive: false,
+  );
 
   factory QuickAddLine.parse(String input) {
     var rest = input.trim();
@@ -35,12 +45,19 @@ class QuickAddLine {
       place = rest.substring(at + 1).trim().replaceAll(_spaces, ' ');
       rest = rest.substring(0, at);
     }
-    final names = rest
+    final people = rest
         .split(_nameSeparator)
         .map((name) => name.trim().replaceAll(_spaces, ' '))
         .where((name) => name.isNotEmpty)
+        .map(_splitCity)
         .toList();
-    return QuickAddLine(names: names, place: place, note: note);
+    return QuickAddLine(people: people, place: place, note: note);
+  }
+
+  static ({String name, String city}) _splitCity(String typed) {
+    final match = _fromCity.firstMatch(typed);
+    if (match == null) return (name: typed, city: '');
+    return (name: match[1]!, city: match[2] ?? '');
   }
 
   /// The dated line added to each person's notes, or empty when the line has
@@ -61,12 +78,16 @@ class QuickAddEntry {
   const QuickAddEntry({
     required this.typed,
     required this.candidates,
+    this.city = '',
     this.person,
     this.isNew = false,
   });
 
-  /// The name as typed.
+  /// The name as typed, without the city.
   final String typed;
+
+  /// The city typed after the name, or empty.
+  final String city;
 
   /// People in the circle the typed name could mean.
   final List<Person> candidates;
@@ -78,6 +99,18 @@ class QuickAddEntry {
   final bool isNew;
 
   bool get isUnsure => person == null && !isNew;
+
+  /// Whether saving fills in the city of someone already in the circle. A
+  /// location they already have is never replaced.
+  bool get addsCity =>
+      city.isNotEmpty && person != null && person!.location.isEmpty;
+
+  /// Whether the typed city differs from the location the person keeps.
+  bool get keepsOtherCity =>
+      city.isNotEmpty &&
+      person != null &&
+      person!.location.isNotEmpty &&
+      _key(person!.location) != _key(city);
 
   /// The name a new person would be saved under.
   String get newName => titleCase(typed);
@@ -110,13 +143,14 @@ List<QuickAddEntry> matchQuickAdd(
   Map<String, int?> picks = const {},
 }) {
   return [
-    for (final typed in line.names)
-      _entryFor(typed, quickAddCandidates(typed, people), picks),
+    for (final (:name, :city) in line.people)
+      _entryFor(name, city, quickAddCandidates(name, people), picks),
   ];
 }
 
 QuickAddEntry _entryFor(
   String typed,
+  String city,
   List<Person> candidates,
   Map<String, int?> picks,
 ) {
@@ -124,29 +158,45 @@ QuickAddEntry _entryFor(
   if (picks.containsKey(pickKey)) {
     final id = picks[pickKey];
     if (id == null) {
-      return QuickAddEntry(typed: typed, candidates: candidates, isNew: true);
+      return QuickAddEntry(
+        typed: typed,
+        city: city,
+        candidates: candidates,
+        isNew: true,
+      );
     }
     final picked = candidates.where((p) => p.id == id).firstOrNull;
     if (picked != null) {
-      return QuickAddEntry(typed: typed, candidates: candidates, person: picked);
+      return QuickAddEntry(
+        typed: typed,
+        city: city,
+        candidates: candidates,
+        person: picked,
+      );
     }
   }
   if (candidates.isEmpty) {
-    return QuickAddEntry(typed: typed, candidates: candidates, isNew: true);
+    return QuickAddEntry(
+      typed: typed,
+      city: city,
+      candidates: candidates,
+      isNew: true,
+    );
   }
   if (candidates.length == 1) {
     return QuickAddEntry(
       typed: typed,
+      city: city,
       candidates: candidates,
       person: candidates.single,
     );
   }
-  return QuickAddEntry(typed: typed, candidates: candidates);
+  return QuickAddEntry(typed: typed, city: city, candidates: candidates);
 }
 
-/// The circle after saving [entries]: new people are added with the place as
+/// The circle after saving [entries]: new people are added with their city as
 /// their location and the dated note line as their notes, and people already
-/// there get the note line added to their notes (and the place as their
+/// there get the note line added to their notes (and the city as their
 /// location when they have none). Unsure entries are skipped.
 List<Person> applyQuickAdd(
   List<Person> people,
@@ -157,7 +207,7 @@ List<Person> applyQuickAdd(
   final next = List<Person>.from(people);
   final noteLine = line.noteLine(today);
   var nextId = next.fold<int>(0, (maxId, person) => max(maxId, person.id));
-  final updated = <int>{};
+  final noted = <int>{};
 
   for (final entry in entries) {
     final match = entry.person;
@@ -168,18 +218,21 @@ List<Person> applyQuickAdd(
           name: entry.newName,
           // The same stage the Add form starts on.
           stage: LifeStage.college,
-          location: line.place,
+          location: entry.city,
           notes: noteLine,
         ),
       );
-    } else if (match != null && noteLine.isNotEmpty && updated.add(match.id)) {
+    } else if (match != null) {
       final index = next.indexWhere((p) => p.id == match.id);
       if (index < 0) continue;
       final current = next[index];
       final notes = current.notes.trimRight();
+      final addNote = noteLine.isNotEmpty && noted.add(match.id);
       next[index] = current.copyWith(
-        location: current.location.isEmpty ? line.place : null,
-        notes: notes.isEmpty ? noteLine : '$notes\n$noteLine',
+        location: current.location.isEmpty ? entry.city : null,
+        notes: addNote
+            ? (notes.isEmpty ? noteLine : '$notes\n$noteLine')
+            : null,
       );
     }
   }

@@ -61,7 +61,63 @@ void main() {
     final stored = await storedPeople(tester);
     expect(stored.map((p) => p.name), ['Brittney Fernandez', 'Mario']);
     expect(stored.first.notes, '2026-12-19 · Costco · talked about NACT');
-    expect(stored.last.location, 'Costco');
+    expect(stored.last.location, '');
+  });
+
+  testWidgets('shows each city before saving it as the location', (
+    tester,
+  ) async {
+    await pumpCircle(tester, [
+      Person(id: 1, name: 'Ana Colon', stage: LifeStage.college),
+      Person(
+        id: 2,
+        name: 'Leo Rivera',
+        stage: LifeStage.college,
+        location: 'Irvine',
+      ),
+    ]);
+    await openQuickAdd(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('quick-add-field')),
+      'Mario from Santa Ana, Ana from Tustin, Leo from Orange',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Santa Ana · Not in your circle yet'), findsOneWidget);
+    expect(find.text('In your circle · adds Tustin'), findsOneWidget);
+    expect(
+      find.text('Keeps Irvine, not Orange · change it in their profile'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.byKey(const Key('quick-add-save')));
+    await tester.tap(find.byKey(const Key('quick-add-save')));
+    await tester.pumpAndSettle();
+
+    final stored = await storedPeople(tester);
+    expect(stored.map((p) => p.location), ['Tustin', 'Irvine', 'Santa Ana']);
+    expect(stored.map((p) => p.notes), ['', '', '']);
+  });
+
+  testWidgets('a city alone can be saved for someone who has none', (
+    tester,
+  ) async {
+    await pumpCircle(tester, [
+      Person(id: 1, name: 'Ana Colon', stage: LifeStage.college),
+    ]);
+    await openQuickAdd(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('quick-add-field')),
+      'Ana from Tustin',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('quick-add-save')));
+    await tester.pumpAndSettle();
+
+    final stored = await storedPeople(tester);
+    expect(stored.single.location, 'Tustin');
   });
 
   testWidgets('a name several people share must be picked first', (

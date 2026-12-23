@@ -10,7 +10,7 @@ import 'form_screen.dart';
 import 'privacy_screen.dart';
 
 /// Opens quick add: one line such as
-/// `Mario, Brittney @ Costco Santa Ana - talked about NACT`.
+/// `Mario from Santa Ana, Leo @ Costco - talked about NACT`.
 Future<void> showQuickAddSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -124,7 +124,8 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
     final noteLine = line.noteLine(provider.today);
     final hasWork =
         entries.isNotEmpty &&
-        (noteLine.isNotEmpty || entries.any((entry) => entry.isNew));
+        (noteLine.isNotEmpty ||
+            entries.any((entry) => entry.isNew || entry.addsCity));
     final canSave =
         hasWork &&
         !_saving &&
@@ -178,7 +179,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                 color: tokens.text,
               ),
               decoration: InputDecoration(
-                hintText: 'Mario, Brittney @ Costco - talked about NACT',
+                hintText: 'Mario from Santa Ana @ Costco - about NACT',
                 hintStyle: GoogleFonts.nunito(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -206,7 +207,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Names with commas · @ place · - note',
+              'Names with commas · from city · @ where you met · - note',
               style: GoogleFonts.nunito(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -320,17 +321,26 @@ class _EntryRow extends StatelessWidget {
     final Color tagText;
     if (person != null) {
       title = person.name;
-      subtitle = person.location.isEmpty
-          ? 'In your circle'
-          : 'In your circle · ${person.location}';
+      if (entry.keepsOtherCity) {
+        subtitle =
+            'Keeps ${person.location}, not ${entry.city} · '
+            'change it in their profile';
+      } else if (entry.addsCity) {
+        subtitle = 'In your circle · adds ${entry.city}';
+      } else {
+        subtitle = person.location.isEmpty
+            ? 'In your circle'
+            : 'In your circle · ${person.location}';
+      }
       tag = 'Match';
       tagBg = tokens.tagMintBg;
       tagText = tokens.tagMintText;
     } else if (entry.isNew) {
       title = entry.newName;
-      subtitle = entry.candidates.isEmpty
+      final status = entry.candidates.isEmpty
           ? 'Not in your circle yet'
           : 'New person · tap to pick someone instead';
+      subtitle = entry.city.isEmpty ? status : '${entry.city} · $status';
       tag = 'New';
       tagBg = tokens.tagWarmBg;
       tagText = tokens.tagWarmText;
