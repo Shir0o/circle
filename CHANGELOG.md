@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/Shir0o/circle/compare/v1.12.2...v1.13.0) (2026-12-23)
+
+
+### Features
+
+* read where people live in quick add ([#111](https://github.com/Shir0o/circle/issues/111)) ([6770c80](https://github.com/Shir0o/circle/commit/6770c80e3901e4689af0a9e2a554052fe86c3b99))
+
 ## [1.12.2](https://github.com/Shir0o/circle/compare/v1.12.1...v1.12.2) (2026-12-22)
 
 
