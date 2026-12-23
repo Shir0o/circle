@@ -46,6 +46,29 @@ void main() {
     expect(find.byKey(const Key('form-save')), findsOneWidget);
   });
 
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('header sits just below the status bar at ${scale}x text', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.padding = const FakeViewPadding(top: 48);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await pumpForm(tester);
+
+      for (final key in ['form-cancel', 'form-save']) {
+        expect(
+          tester.getRect(find.byKey(Key(key))).top,
+          inInclusiveRange(48, 60),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('edit mode shows the Edit title and a Delete person action', (
     WidgetTester tester,
   ) async {
