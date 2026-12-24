@@ -53,6 +53,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
   Widget build(BuildContext context) {
     final provider = Provider.of<PeopleProvider>(context);
     final tokens = context.tokens;
+    final brightness = Theme.of(context).brightness;
     final people = provider.filteredPeople;
     final total = provider.people.length;
 
@@ -185,21 +186,31 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
             // Filter chips.
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(22, 2, 22, 12),
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 6),
               child: Row(
                 children: _filterDefs.map((def) {
                   final (key, label) = def;
+                  final stage = key == 'all'
+                      ? null
+                      : LifeStage.fromStorage(key);
+                  final fillColor = key == 'all'
+                      ? (brightness == Brightness.light
+                            ? tokens.accentDeep
+                            : tokens.accent)
+                      : stage!.chipFill(brightness);
+                  final activeTextColor = key == 'all'
+                      ? (brightness == Brightness.light
+                            ? Colors.white
+                            : tokens.bg)
+                      : stage!.chipText(brightness);
                   return _StageChip(
                     chipKey: key,
                     label: label,
                     count: provider.stageCounts[key] ?? 0,
                     isActive: provider.stageFilter == key,
-                    dotColor: key == 'all'
-                        ? tokens.accent
-                        : LifeStage.fromStorage(key).avatarBg,
-                    fillColor: key == 'all'
-                        ? tokens.accent
-                        : LifeStage.fromStorage(key).avatarBg,
+                    dotColor: key == 'all' ? tokens.accent : stage!.avatarBg,
+                    fillColor: fillColor,
+                    activeTextColor: activeTextColor,
                     onTap: () => provider.setStageFilter(key),
                   );
                 }).toList(),
@@ -405,6 +416,7 @@ class _StageChip extends StatelessWidget {
   final bool isActive;
   final Color dotColor;
   final Color fillColor;
+  final Color activeTextColor;
   final VoidCallback onTap;
 
   const _StageChip({
@@ -414,66 +426,83 @@ class _StageChip extends StatelessWidget {
     required this.isActive,
     required this.dotColor,
     required this.fillColor,
+    required this.activeTextColor,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final labelColor = isActive ? activeTextColor : tokens.chipText;
+    final countColor = isActive ? activeTextColor : tokens.muted;
 
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: InkWell(
-        key: Key('chip-$chipKey'),
+      child: Semantics(
+        button: true,
+        selected: isActive,
+        label: '$label, $count',
+        excludeSemantics: true,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-          decoration: BoxDecoration(
-            color: isActive ? fillColor : tokens.surface,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: isActive ? fillColor : tokens.chipBorder,
-              width: 1,
+        child: InkWell(
+          key: Key('chip-$chipKey'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: isActive ? fillColor : tokens.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isActive ? fillColor : tokens.chipBorder,
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!isActive) ...[
+                      Container(
+                        key: Key('chip-dot-$chipKey'),
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      label,
+                      style: GoogleFonts.nunito(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: labelColor,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$count',
+                      key: Key('chip-count-$chipKey'),
+                      style: GoogleFonts.nunito(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: countColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!isActive) ...[
-                Container(
-                  key: Key('chip-dot-$chipKey'),
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: GoogleFonts.nunito(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: isActive ? Colors.white : tokens.chipText,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Opacity(
-                opacity: 0.5,
-                child: Text(
-                  '$count',
-                  key: Key('chip-count-$chipKey'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: isActive ? Colors.white : tokens.chipText,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

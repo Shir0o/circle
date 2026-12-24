@@ -160,6 +160,21 @@ extension StageColors on LifeStage {
     };
   }
 
+  /// High-contrast active chip surface for the given brightness. Paired with
+  /// [chipText] to meet WCAG 2.2 AA (>= 4.5:1) in both Light and Dark modes.
+  Color chipFill(Brightness brightness) => switch (this) {
+    LifeStage.college =>
+      brightness == Brightness.light ? color : pillText(Brightness.dark),
+    _ => avatarBg,
+  };
+
+  /// High-contrast active chip foreground paired with [chipFill].
+  Color chipText(Brightness brightness) => switch (this) {
+    LifeStage.college =>
+      brightness == Brightness.light ? Colors.white : avatarColor,
+    _ => avatarColor,
+  };
+
   Color get avatarBg => switch (this) {
     LifeStage.kids => const Color(0xFFF5B700),
     LifeStage.teens => const Color(0xFFFF5D8F),

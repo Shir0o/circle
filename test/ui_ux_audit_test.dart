@@ -268,6 +268,29 @@ void main() {
                 '[$variant.name] person name collapsed or was starved of space',
           );
 
+          // Every filter chip exposes at least a 48dp tap target.
+          for (final key in const [
+            'all',
+            'child',
+            'teen',
+            'college',
+            'working',
+          ]) {
+            final size = tester.getSize(find.byKey(Key('chip-$key')));
+            expect(
+              size.height,
+              greaterThanOrEqualTo(48.0),
+              reason:
+                  '[$variant.name] chip "$key" is shorter than a touch target',
+            );
+            expect(
+              size.width,
+              greaterThanOrEqualTo(48.0),
+              reason:
+                  '[$variant.name] chip "$key" is narrower than a touch target',
+            );
+          }
+
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));
 
@@ -378,6 +401,19 @@ void main() {
         _expectNoOverflow(tester, '${variant.name}_step5_directory');
         final diego = find.text('Diego Morales');
         expect(diego, findsOneWidget);
+
+        // An active life-stage chip keeps accessible contrast and a 48dp
+        // target; restoring All returns the full list.
+        await tester.tap(find.byKey(const Key('chip-child')));
+        await tester.pumpAndSettle();
+        _expectNoOverflow(tester, '${variant.name}_step5_directory_child');
+        expect(find.text('Sofia Reyes'), findsOneWidget);
+        await _expectAccessibilityGuidelines(tester);
+
+        await tester.tap(find.byKey(const Key('chip-all')));
+        await tester.pumpAndSettle();
+        _expectNoOverflow(tester, '${variant.name}_step5_directory_all');
+
         await tester.ensureVisible(diego);
         await tester.pumpAndSettle();
         await tester.tap(diego);
