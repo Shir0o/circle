@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.3](https://github.com/Shir0o/circle/compare/v1.13.2...v1.13.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ui:** raise filter chip contrast and tap targets to WCAG AA ([#116](https://github.com/Shir0o/circle/issues/116)) ([278056f](https://github.com/Shir0o/circle/commit/278056f2389b056302d2cf17647e597e138e0eaa))
+
 ## [1.13.2](https://github.com/Shir0o/circle/compare/v1.13.1...v1.13.2) (2026-12-24)
 
 
