@@ -62,8 +62,10 @@ CLI/IDE smoke tests.
 
 Writes are a queue, not direct edits: the Worker stores requests under the KV
 key `requests`; Circle's Settings → AI apps (MCP) → **Apply AI changes** fetches
-`/changes`, applies valid requests, acknowledges the applied ids, then
-republishes the snapshot. Requests with missing ids or an empty name stay queued
+`/changes`, applies valid requests, republishes the snapshot, then acknowledges
+the applied ids. If the connection drops, the app tries again twice; if that
+fails too, the next check finishes the sync without applying anything twice.
+Requests with missing ids or an empty name stay queued
 and are reported as skipped.
 
 ## Publish from Circle
