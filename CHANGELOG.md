@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.2](https://github.com/Shir0o/circle/compare/v1.13.1...v1.13.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **mcp:** keep a sync going after a dropped connection ([#114](https://github.com/Shir0o/circle/issues/114)) ([fd5eca8](https://github.com/Shir0o/circle/commit/fd5eca83d8c2e566366d5105e3340ee98c876a2e))
+
 ## [1.13.1](https://github.com/Shir0o/circle/compare/v1.13.0...v1.13.1) (2026-12-23)
 
 
