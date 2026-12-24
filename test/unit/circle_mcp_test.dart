@@ -91,7 +91,7 @@ void main() {
         settings: const CircleMcpSettings(url: testUrl, token: ' '),
         people: [maya],
       ),
-      throwsFormatException,
+      throwsA(isA<CircleMcpException>()),
     );
   });
 
@@ -108,7 +108,7 @@ void main() {
         ),
         people: [maya],
       ),
-      throwsFormatException,
+      throwsA(isA<CircleMcpException>()),
     );
   });
 
@@ -161,6 +161,143 @@ void main() {
     expect(await publisher.ackChanges(settings, ['r1']), 1);
     expect(requests[1].url.path, '/changes/ack');
     expect(jsonDecode(requests[1].body)['ids'], ['r1']);
+  });
+
+  group('when the connection drops', () {
+    const settings = CircleMcpSettings(url: testUrl, token: 'secret');
+    const noWait = [Duration.zero, Duration.zero];
+
+    Never drop(http.Request request) => throw http.ClientException(
+      'Connection closed before full header was received',
+      request.url,
+    );
+
+    test('publish tries again and succeeds', () async {
+      final bodies = <String>[];
+      final publisher = CircleMcpPublisher(
+        retryDelays: noWait,
+        client: MockClient((request) async {
+          bodies.add(request.body);
+          if (bodies.length < 3) drop(request);
+          return http.Response(jsonEncode({'ok': true, 'people': 1}), 200);
+        }),
+      );
+
+      final result = await publisher.publish(
+        settings: settings,
+        people: [maya],
+      );
+
+      expect(result.people, 1);
+      expect(bodies, hasLength(3));
+      expect(bodies.toSet(), hasLength(1));
+    });
+
+    test('it gives up after three tries with a plain message', () async {
+      var tries = 0;
+      final publisher = CircleMcpPublisher(
+        retryDelays: noWait,
+        client: MockClient((request) async {
+          tries++;
+          drop(request);
+        }),
+      );
+
+      await expectLater(
+        publisher.fetchChanges(settings),
+        throwsA(
+          isA<CircleMcpException>().having(
+            (error) => error.message,
+            'message',
+            allOf(
+              contains('Could not reach the MCP server'),
+              isNot(contains('https')),
+              isNot(contains('Exception')),
+            ),
+          ),
+        ),
+      );
+      expect(tries, 3);
+    });
+
+    test('an answer from the Worker is not tried again', () async {
+      var tries = 0;
+      final publisher = CircleMcpPublisher(
+        retryDelays: noWait,
+        client: MockClient((_) async {
+          tries++;
+          return http.Response('down', 500);
+        }),
+      );
+
+      await expectLater(
+        publisher.publish(settings: settings, people: [maya]),
+        throwsA(isA<CircleMcpException>()),
+      );
+      expect(tries, 1);
+    });
+
+    test('an acknowledgement sends again only what is still queued', () async {
+      final acked = <List<dynamic>>[];
+      final publisher = CircleMcpPublisher(
+        retryDelays: noWait,
+        client: MockClient((request) async {
+          if (request.method == 'GET') {
+            return http.Response(
+              jsonEncode({
+                'requests': [
+                  {'id': 'r2', 'op': 'delete', 'personId': 2},
+                  {'id': 'r3', 'op': 'delete', 'personId': 3},
+                ],
+              }),
+              200,
+            );
+          }
+          acked.add((jsonDecode(request.body) as Map)['ids'] as List);
+          if (acked.length == 1) drop(request);
+          return http.Response(jsonEncode({'ok': true, 'removed': 1}), 200);
+        }),
+      );
+
+      await publisher.ackChanges(settings, ['r1', 'r2']);
+
+      expect(acked, [
+        ['r1', 'r2'],
+        ['r2'],
+      ]);
+    });
+
+    test('an acknowledgement that got through is not sent again', () async {
+      var acks = 0;
+      final publisher = CircleMcpPublisher(
+        retryDelays: noWait,
+        client: MockClient((request) async {
+          if (request.method == 'GET') {
+            return http.Response(jsonEncode({'requests': <Object>[]}), 200);
+          }
+          acks++;
+          drop(request);
+        }),
+      );
+
+      await publisher.ackChanges(settings, ['r1']);
+
+      expect(acks, 1);
+    });
+  });
+
+  test('an answer that is not JSON gets a plain message', () async {
+    final publisher = CircleMcpPublisher(
+      client: MockClient((_) async => http.Response('<html></html>', 200)),
+    );
+
+    await expectLater(
+      publisher.publish(
+        settings: const CircleMcpSettings(url: testUrl, token: 'secret'),
+        people: [maya],
+      ),
+      throwsA(isA<CircleMcpException>()),
+    );
   });
 
   group('CircleMcpStore at-rest encryption', () {
@@ -220,6 +357,7 @@ void main() {
         keyStore: keyStore,
       );
       await CircleMcpStore.markPublished(DateTime.utc(2026, 12, 11));
+      await CircleMcpStore.setAppliedChangeIds({'r1'});
 
       await CircleMcpStore.clear();
 
@@ -227,6 +365,7 @@ void main() {
       expect(prefs.getString('circle_mcp_url'), isNull);
       expect(prefs.getString('circle_mcp_sync_token'), isNull);
       expect(await CircleMcpStore.lastPublished(), isNull);
+      expect(await CircleMcpStore.appliedChangeIds(), isEmpty);
     });
   });
 }

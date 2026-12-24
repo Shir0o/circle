@@ -12,7 +12,14 @@ import 'privacy_screen.dart';
 import 'recovered_copies.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({
+    super.key,
+    this.createPublisher = CircleMcpPublisher.new,
+  });
+
+  /// Makes the connection for one sync. Each sync closes its own, so leaving
+  /// this screen does not cut off one that is still running.
+  final CircleMcpPublisher Function() createPublisher;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -22,7 +29,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const _lastBackupKey = lastBackupPref;
   final _url = TextEditingController(text: defaultCircleMcpUrl);
   final _token = TextEditingController();
-  final _publisher = CircleMcpPublisher();
   bool _busy = false;
   bool _tokenUnreadable = false;
   DateTime? _lastBackup;
@@ -51,7 +57,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
-    _publisher.close();
     _url.dispose();
     _token.dispose();
     super.dispose();
@@ -256,14 +261,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<PeopleProvider>();
+    final publisher = widget.createPublisher();
+    var appliedNow = 0;
     try {
       await _saveMcpSettings();
       final settings = CircleMcpSettings(url: _url.text, token: _token.text);
-      final changes = await _publisher.fetchChanges(settings);
+      final queued = await publisher.fetchChanges(settings);
+      // Changes applied here earlier stay queued when the Worker never got
+      // the acknowledgement. Finish those; never apply them a second time.
+      final appliedBefore = await CircleMcpStore.appliedChangeIds();
+      final done = {
+        for (final change in queued)
+          if (appliedBefore.contains(change.id)) change.id,
+      };
+      final changes = [
+        for (final change in queued)
+          if (!done.contains(change.id)) change,
+      ];
       if (!mounted) return;
       if (changes.isEmpty) {
+        if (done.isNotEmpty) {
+          await _shareApplied(publisher, settings, provider, done);
+        }
         messenger.showSnackBar(
-          const SnackBar(content: Text('No changes are waiting from AI apps.')),
+          SnackBar(
+            content: Text(
+              done.isEmpty
+                  ? 'No changes are waiting from AI apps.'
+                  : 'Finished the last sync. No new changes are waiting.',
+            ),
+          ),
         );
         return;
       }
@@ -289,16 +316,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
       if (confirmed != true) return;
       final result = await provider.applyMcpChanges(changes);
-      if (result.appliedIds.isNotEmpty) {
-        await _publisher.ackChanges(settings, result.appliedIds);
-      }
-      if (result.applied > 0) {
-        final published = await _publisher.publish(
-          settings: settings,
-          people: provider.people,
-        );
-        await CircleMcpStore.markPublished(published.publishedAt);
-        if (mounted) setState(() => _lastPublished = published.publishedAt);
+      appliedNow = result.applied;
+      done.addAll(result.appliedIds);
+      if (done.isNotEmpty) {
+        await CircleMcpStore.setAppliedChangeIds(done);
+        await _shareApplied(publisher, settings, provider, done);
       }
       final skipped = result.skipped > 0
           ? ' ${result.skipped} left queued.'
@@ -306,46 +328,75 @@ class _SettingsScreenState extends State<SettingsScreen> {
       messenger.showSnackBar(
         SnackBar(content: Text('Applied ${result.applied} changes.$skipped')),
       );
-    } on FormatException catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.message)));
-    } on Exception catch (error) {
+    } on Object catch (error) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(
+            appliedNow > 0
+                ? 'Applied $appliedNow ${appliedNow == 1 ? 'change' : 'changes'} '
+                      'on this device, but could not update the MCP server. '
+                      'Tap Check again to finish.'
+                : _syncProblem(error, 'Could not apply the AI changes.'),
+          ),
         ),
       );
     } finally {
+      publisher.close();
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// Publishes the circle, then takes the applied changes off the queue. In
+  /// this order, a sync that stops partway leaves them queued, and the next
+  /// check finishes it.
+  Future<void> _shareApplied(
+    CircleMcpPublisher publisher,
+    CircleMcpSettings settings,
+    PeopleProvider provider,
+    Set<String> appliedIds,
+  ) async {
+    await _publishCircle(publisher, settings, provider);
+    await publisher.ackChanges(settings, appliedIds);
+  }
+
+  Future<CircleMcpPublishResult> _publishCircle(
+    CircleMcpPublisher publisher,
+    CircleMcpSettings settings,
+    PeopleProvider provider,
+  ) async {
+    final result = await publisher.publish(
+      settings: settings,
+      people: provider.people,
+    );
+    await CircleMcpStore.markPublished(result.publishedAt);
+    if (mounted) setState(() => _lastPublished = result.publishedAt);
+    return result;
+  }
+
+  static String _syncProblem(Object error, String otherwise) =>
+      error is CircleMcpException ? error.message : otherwise;
 
   Future<void> _publish() async {
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<PeopleProvider>();
+    final publisher = widget.createPublisher();
     try {
       await _saveMcpSettings();
       final settings = CircleMcpSettings(url: _url.text, token: _token.text);
-      final result = await _publisher.publish(
-        settings: settings,
-        people: provider.people,
-      );
-      await CircleMcpStore.markPublished(result.publishedAt);
-      if (!mounted) return;
-      setState(() => _lastPublished = result.publishedAt);
+      final result = await _publishCircle(publisher, settings, provider);
       messenger.showSnackBar(
         SnackBar(content: Text('Published ${result.people} people to MCP.')),
       );
-    } on FormatException catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.message)));
-    } on Exception catch (error) {
+    } on Object catch (error) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(_syncProblem(error, 'Could not publish your circle.')),
         ),
       );
     } finally {
+      publisher.close();
       if (mounted) setState(() => _busy = false);
     }
   }

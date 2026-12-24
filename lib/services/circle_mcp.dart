@@ -41,6 +41,7 @@ class CircleMcpStore {
   static const _urlKey = 'circle_mcp_url';
   static const _tokenKey = 'circle_mcp_sync_token';
   static const _lastPublishedKey = 'circle_mcp_last_published';
+  static const _appliedKey = 'circle_mcp_applied_changes';
 
   static Future<CircleMcpSettings> read({CircleKeyStore? keyStore}) async {
     final prefs = await SharedPreferences.getInstance();
@@ -118,12 +119,26 @@ class CircleMcpStore {
     );
   }
 
-  /// Remove the saved MCP endpoint, sync token, and publish timestamp.
+  /// Ids of the queued changes last applied on this device. The Worker may
+  /// still list them when it never got the acknowledgement.
+  static Future<Set<String>> appliedChangeIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return {...?prefs.getStringList(_appliedKey)};
+  }
+
+  static Future<void> setAppliedChangeIds(Set<String> ids) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_appliedKey, ids.toList());
+  }
+
+  /// Remove the saved MCP endpoint, sync token, publish timestamp, and
+  /// applied change ids.
   static Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_urlKey);
     await prefs.remove(_tokenKey);
     await prefs.remove(_lastPublishedKey);
+    await prefs.remove(_appliedKey);
   }
 }
 
@@ -165,11 +180,30 @@ class CircleMcpPublishResult {
   final DateTime publishedAt;
 }
 
+/// A sync problem whose [message] is written for the person using the app.
+/// Any other error may hold a web address or the token: never show those.
+class CircleMcpException implements Exception {
+  const CircleMcpException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Publishes one whole snapshot to the Worker's token-protected `/sync`
 /// endpoint and fetches/acknowledges MCP write requests. The sync token never
 /// gives an MCP client a way to change Circle; the app applies changes.
 class CircleMcpPublisher {
-  CircleMcpPublisher({http.Client? client}) : _client = client ?? http.Client();
+  CircleMcpPublisher({
+    http.Client? client,
+    this.retryDelays = const [Duration(seconds: 2), Duration(seconds: 4)],
+  }) : _client = client ?? http.Client();
+
+  /// How long to wait before each new try when the connection drops. Kept
+  /// few, and over a second apart: every /sync is a KV write, and KV takes
+  /// one write per second to a key and 1,000 a day on the free plan.
+  final List<Duration> retryDelays;
 
   /// Accept the base URL and the connection URL (with `/mcp`) alike, so a
   /// person can paste whichever the MCP client shows them.
@@ -183,12 +217,12 @@ class CircleMcpPublisher {
 
   Uri _endpoint(CircleMcpSettings settings, String path) {
     if (!settings.isConfigured) {
-      throw const FormatException('Add the MCP URL and sync token first.');
+      throw const CircleMcpException('Add the MCP URL and sync token first.');
     }
     final base = normalizeBaseUrl(settings.url);
     final uri = Uri.tryParse('$base$path');
     if (uri == null || uri.scheme != 'https') {
-      throw const FormatException('The MCP URL must start with https://');
+      throw const CircleMcpException('The MCP URL must start with https://');
     }
     return uri;
   }
@@ -198,24 +232,44 @@ class CircleMcpPublisher {
     'content-type': 'application/json',
   };
 
+  /// Runs [send], and again if the connection drops before an answer. The
+  /// Worker may have handled a try whose answer was lost, so [send] must be
+  /// safe to repeat; `again` is true from the second try on.
+  Future<T> _retrying<T>(Future<T> Function(bool again) send) async {
+    for (var tries = 0; ; tries++) {
+      try {
+        return await send(tries > 0);
+      } on CircleMcpException {
+        rethrow;
+      } on FormatException {
+        // A token that cannot be sent as a header; trying again won't help.
+        rethrow;
+      } on Exception catch (error) {
+        debugPrint('Circle MCP: no answer (${error.runtimeType})');
+        if (tries == retryDelays.length) {
+          throw const CircleMcpException(
+            'Could not reach the MCP server. Check your internet connection '
+            'and try again.',
+          );
+        }
+        await Future<void>.delayed(retryDelays[tries]);
+      }
+    }
+  }
+
+  /// Sends the whole snapshot. Repeating it writes the same snapshot again.
   Future<CircleMcpPublishResult> publish({
     required CircleMcpSettings settings,
     required List<Person> people,
   }) async {
     final uri = _endpoint(settings, '/sync');
-    final response = await _client.post(
-      uri,
-      headers: _headers(settings),
-      body: jsonEncode({
-        'people': [for (final person in people) person.toJson()],
-      }),
+    final body = jsonEncode({
+      'people': [for (final person in people) person.toJson()],
+    });
+    final response = await _retrying(
+      (_) => _client.post(uri, headers: _headers(settings), body: body),
     );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(
-        _message(response) ?? 'The MCP server answered ${response.statusCode}.',
-      );
-    }
-    final decoded = jsonDecode(response.body);
+    final decoded = _decode(response);
     final count = decoded is Map && decoded['people'] is int
         ? decoded['people'] as int
         : people.length;
@@ -229,17 +283,17 @@ class CircleMcpPublisher {
     return CircleMcpPublishResult(people: count, publishedAt: at);
   }
 
-  Future<List<CircleMcpChange>> fetchChanges(CircleMcpSettings settings) async {
+  Future<List<CircleMcpChange>> fetchChanges(CircleMcpSettings settings) =>
+      _retrying((_) => _fetchChanges(settings));
+
+  Future<List<CircleMcpChange>> _fetchChanges(
+    CircleMcpSettings settings,
+  ) async {
     final response = await _client.get(
       _endpoint(settings, '/changes'),
       headers: _headers(settings),
     );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(
-        _message(response) ?? 'The MCP server answered ${response.statusCode}.',
-      );
-    }
-    final decoded = jsonDecode(response.body);
+    final decoded = _decode(response);
     final raw = decoded is Map ? decoded['requests'] : null;
     if (raw is! List) return const [];
     return [
@@ -249,26 +303,50 @@ class CircleMcpPublisher {
     ].where((change) => change.id.isNotEmpty && change.op.isNotEmpty).toList();
   }
 
+  /// Removes applied changes from the queue. After a dropped connection the
+  /// queue is read first, so ids the Worker already removed are not sent
+  /// again: each acknowledgement rewrites the whole queue.
   Future<int> ackChanges(
     CircleMcpSettings settings,
     Iterable<String> ids,
   ) async {
-    final body = ids.where((id) => id.isNotEmpty).toList();
-    if (body.isEmpty) return 0;
-    final response = await _client.post(
-      _endpoint(settings, '/changes/ack'),
-      headers: _headers(settings),
-      body: jsonEncode({'ids': body}),
-    );
+    var left = ids.where((id) => id.isNotEmpty).toList();
+    if (left.isEmpty) return 0;
+    return _retrying((again) async {
+      if (again) {
+        final queued = {
+          for (final change in await _fetchChanges(settings)) change.id,
+        };
+        left = left.where(queued.contains).toList();
+        if (left.isEmpty) return 0;
+      }
+      final response = await _client.post(
+        _endpoint(settings, '/changes/ack'),
+        headers: _headers(settings),
+        body: jsonEncode({'ids': left}),
+      );
+      final decoded = _decode(response);
+      return decoded is Map && decoded['removed'] is int
+          ? decoded['removed'] as int
+          : 0;
+    });
+  }
+
+  Object? _decode(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(
+      throw CircleMcpException(
         _message(response) ?? 'The MCP server answered ${response.statusCode}.',
       );
     }
-    final decoded = jsonDecode(response.body);
-    return decoded is Map && decoded['removed'] is int
-        ? decoded['removed'] as int
-        : 0;
+    try {
+      return jsonDecode(response.body);
+    } on FormatException {
+      // For example the sign-in page of a public Wi-Fi network.
+      throw const CircleMcpException(
+        'Got an unexpected answer from the MCP server. Check the URL and your '
+        'internet connection, then try again.',
+      );
+    }
   }
 
   String? _message(http.Response response) {
