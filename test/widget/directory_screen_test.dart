@@ -8,6 +8,7 @@ import 'package:circle/main.dart';
 import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
+import 'package:circle/theme/design_tokens.dart';
 
 import '../test_helpers.dart';
 
@@ -165,7 +166,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('chips show dimmed counts and a dot only when inactive', (
+  testWidgets('chips use high-contrast counts and a dot only when inactive', (
     WidgetTester tester,
   ) async {
     await pumpCircle(
@@ -176,32 +177,65 @@ void main() {
       ],
     );
 
-    // All is active by default: no dot, dimmed count of 2.
+    final light = DesignTokens.light;
+
+    // All is active by default: no dot, and its count is fully opaque.
     expect(find.byKey(const Key('chip-dot-all')), findsNothing);
     expect(find.text('2'), findsOneWidget);
-    final allCount = tester.widget<Opacity>(
-      find.ancestor(
-        of: find.byKey(const Key('chip-count-all')),
-        matching: find.byType(Opacity),
+    final allCountFinder = find.byKey(const Key('chip-count-all'));
+    expect(
+      find.ancestor(of: allCountFinder, matching: find.byType(Opacity)),
+      findsNothing,
+    );
+    final allCount = tester.widget<Text>(allCountFinder);
+    final allLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('chip-all')),
+        matching: find.text('All'),
       ),
     );
-    expect(allCount.opacity, 0.5);
+    expect(allCount.style!.color, Colors.white);
+    expect(allLabel.style!.color, Colors.white);
+    expect(allCount.style!.fontWeight, FontWeight.w700);
+    expect(allLabel.style!.fontWeight, FontWeight.w800);
 
-    // Kids is inactive: its dot is shown and its count is dimmed.
+    // Kids is inactive: its dot is shown, its count uses the muted token
+    // rather than Opacity dimming, and it differs from the label colour.
     expect(find.byKey(const Key('chip-dot-child')), findsOneWidget);
-    final kidsCount = tester.widget<Opacity>(
-      find.ancestor(
-        of: find.byKey(const Key('chip-count-child')),
-        matching: find.byType(Opacity),
+    final kidsCountFinder = find.byKey(const Key('chip-count-child'));
+    expect(
+      find.ancestor(of: kidsCountFinder, matching: find.byType(Opacity)),
+      findsNothing,
+    );
+    final kidsCount = tester.widget<Text>(kidsCountFinder);
+    final kidsLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('chip-child')),
+        matching: find.text('Kids'),
       ),
     );
-    expect(kidsCount.opacity, 0.5);
+    expect(kidsCount.style!.color, light.muted);
+    expect(kidsLabel.style!.color, light.chipText);
+    expect(kidsCount.style!.color, isNot(kidsLabel.style!.color));
+    expect(kidsCount.style!.fontWeight, FontWeight.w700);
 
-    // Activating Kids hides its dot and reveals All's dot.
+    // Activating Kids hides its dot, reveals All's dot, and keeps the active
+    // count fully opaque in the active foreground colour.
     await tester.tap(find.byKey(const Key('chip-child')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('chip-dot-child')), findsNothing);
     expect(find.byKey(const Key('chip-dot-all')), findsOneWidget);
+    final activeKidsCountFinder = find.byKey(const Key('chip-count-child'));
+    expect(
+      find.ancestor(of: activeKidsCountFinder, matching: find.byType(Opacity)),
+      findsNothing,
+    );
+    final activeKidsCount = tester.widget<Text>(activeKidsCountFinder);
+    expect(
+      activeKidsCount.style!.color,
+      LifeStage.kids.chipText(Brightness.light),
+    );
+    expect(activeKidsCount.style!.fontWeight, FontWeight.w700);
   });
 
   testWidgets('a search with no matches shows the no-match empty state', (
@@ -227,12 +261,7 @@ void main() {
       tester,
       people: [
         person(id: 1, name: 'Maya Chen', stage: LifeStage.college, bMonth: 3),
-        person(
-          id: 2,
-          name: 'Diego Morales',
-          stage: LifeStage.adult,
-          bMonth: 4,
-        ),
+        person(id: 2, name: 'Diego Morales', stage: LifeStage.adult, bMonth: 4),
       ],
     );
 
