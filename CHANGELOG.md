@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.5](https://github.com/Shir0o/circle/compare/v1.13.4...v1.13.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* **privacy:** make policy URL selectable and clarify local erase scope ([#121](https://github.com/Shir0o/circle/issues/121)) ([57b7706](https://github.com/Shir0o/circle/commit/57b7706658da0ad6da9934711bf448c4a19cc537))
+
 ## [1.13.4](https://github.com/Shir0o/circle/compare/v1.13.3...v1.13.4) (2026-12-25)
 
 
