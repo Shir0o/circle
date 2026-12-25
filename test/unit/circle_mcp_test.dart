@@ -128,6 +128,78 @@ void main() {
     );
   });
 
+  test(
+    'eraseRemote posts to /erase with the sync token and returns revoked',
+    () async {
+      late http.Request captured;
+      final publisher = CircleMcpPublisher(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response(
+            jsonEncode({'ok': true, 'revoked': 3}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final revoked = await publisher.eraseRemote(
+        const CircleMcpSettings(url: testUrl, token: 'sync-secret'),
+      );
+
+      expect(captured.method, 'POST');
+      expect(captured.url.toString(), '$testUrl/erase');
+      expect(captured.headers['authorization'], 'Bearer sync-secret');
+      expect(revoked, 3);
+    },
+  );
+
+  test('eraseRemote tries again when the connection drops', () async {
+    var tries = 0;
+    final publisher = CircleMcpPublisher(
+      retryDelays: const [Duration.zero, Duration.zero],
+      client: MockClient((request) async {
+        tries++;
+        if (tries == 1) {
+          throw http.ClientException('Connection closed', request.url);
+        }
+        return http.Response(jsonEncode({'ok': true, 'revoked': 1}), 200);
+      }),
+    );
+
+    expect(
+      await publisher.eraseRemote(
+        const CircleMcpSettings(url: testUrl, token: 'sync-secret'),
+      ),
+      1,
+    );
+    expect(tries, 2);
+  });
+
+  test('eraseRemote keeps a Worker error message', () async {
+    final publisher = CircleMcpPublisher(
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({'error': 'OAuth provider unavailable'}),
+          503,
+        ),
+      ),
+    );
+
+    await expectLater(
+      publisher.eraseRemote(
+        const CircleMcpSettings(url: testUrl, token: 'sync-secret'),
+      ),
+      throwsA(
+        isA<CircleMcpException>().having(
+          (error) => error.message,
+          'message',
+          contains('OAuth provider unavailable'),
+        ),
+      ),
+    );
+  });
+
   test('fetchChanges reads the queue and ack posts the applied ids', () async {
     final requests = <http.Request>[];
     final publisher = CircleMcpPublisher(

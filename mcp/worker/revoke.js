@@ -8,6 +8,27 @@ function json(value, status = 200) {
 }
 
 /**
+ * Revokes every OAuth grant and its tokens for the Circle owner, and returns
+ * how many were revoked. Returns null when the OAuth provider is unavailable.
+ */
+export async function revokeAllGrants(env) {
+  const helpers = env.OAUTH_PROVIDER;
+  if (!helpers) return null;
+  const owner = env.MCP_OWNER_ID || 'circle-owner';
+  let revoked = 0;
+  let cursor;
+  do {
+    const page = await helpers.listUserGrants(owner, cursor ? { cursor } : undefined);
+    for (const grant of page.items) {
+      await helpers.revokeGrant(grant.id, owner);
+      revoked++;
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  return revoked;
+}
+
+/**
  * Revokes every OAuth grant and its tokens for the Circle owner. Protected by
  * the app's CIRCLE_SYNC_TOKEN, so the same bearer that publishes snapshots can
  * also end AI client access. Rotating MCP_ACCESS_PASSWORD only stops new
@@ -21,20 +42,9 @@ export async function handleRevokeGrants(request, env) {
   if (!(await hasSyncToken(request, env))) {
     return json({ error: 'Unauthorized' }, 401);
   }
-  const helpers = env.OAUTH_PROVIDER;
-  if (!helpers) {
+  const revoked = await revokeAllGrants(env);
+  if (revoked === null) {
     return json({ error: 'OAuth provider unavailable' }, 503);
   }
-  const owner = env.MCP_OWNER_ID || 'circle-owner';
-  let revoked = 0;
-  let cursor;
-  do {
-    const page = await helpers.listUserGrants(owner, cursor ? { cursor } : undefined);
-    for (const grant of page.items) {
-      await helpers.revokeGrant(grant.id, owner);
-      revoked++;
-    }
-    cursor = page.cursor;
-  } while (cursor);
   return json({ ok: true, revoked });
 }
