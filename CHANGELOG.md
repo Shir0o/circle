@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.4](https://github.com/Shir0o/circle/compare/v1.13.3...v1.13.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* **mcp:** update hono to &gt;=4.13.26 (alert [#1](https://github.com/Shir0o/circle/issues/1)) ([#118](https://github.com/Shir0o/circle/issues/118)) ([e82538d](https://github.com/Shir0o/circle/commit/e82538dc75e5e16735a71d7145c97fd6a2118708))
+
 ## [1.13.3](https://github.com/Shir0o/circle/compare/v1.13.2...v1.13.3) (2026-12-24)
 
 
