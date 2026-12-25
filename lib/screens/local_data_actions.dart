@@ -16,9 +16,11 @@ Future<bool> confirmDeleteAllLocalData(BuildContext context) async {
       title: const Text('Delete all local data?'),
       content: const Text(
         'This removes from this device everyone in your circle, any locked '
-        'or set-aside copies of it, the keys that encrypt them, and the saved '
-        'MCP server URL and sync token. Backup files you saved elsewhere are '
-        'not touched. It cannot be undone.',
+        'or set-aside copies of it, the keys that encrypt them, the saved MCP '
+        'server URL and sync token, and local settings. Backup files you saved '
+        'elsewhere are not touched. It does not remove any previously '
+        'published cloud MCP snapshot or revoke connected AI OAuth grants. It '
+        'cannot be undone.',
       ),
       actions: [
         TextButton(
