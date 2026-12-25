@@ -143,6 +143,7 @@ class PrivacyScreen extends StatelessWidget {
           _card(
             tokens,
             title: 'Policy & contact',
+            selectableBody: true,
             body:
                 'Read the full published policy, including retention, '
                 'security, children’s privacy, and how to submit a request:\n\n'
@@ -159,6 +160,7 @@ class PrivacyScreen extends StatelessWidget {
     DesignTokens tokens, {
     required String title,
     required String body,
+    bool selectableBody = false,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -179,15 +181,26 @@ class PrivacyScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            body,
-            style: GoogleFonts.nunito(
-              fontSize: 13,
-              height: 1.45,
-              fontWeight: FontWeight.w600,
-              color: tokens.muted,
+          if (selectableBody)
+            SelectableText(
+              body,
+              style: GoogleFonts.nunito(
+                fontSize: 13,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+                color: tokens.muted,
+              ),
+            )
+          else
+            Text(
+              body,
+              style: GoogleFonts.nunito(
+                fontSize: 13,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+                color: tokens.muted,
+              ),
             ),
-          ),
         ],
       ),
     );
