@@ -91,19 +91,25 @@ Local data stays on your device until you delete it. You can:
 - delete all local data under **Settings → Privacy & data → Delete all local
   data** (also on the recovery screen), which removes everyone in your
   circle, any locked or set-aside copies of it, the keys that encrypt them,
-  and the saved MCP endpoint and sync token from the device;
+  and the saved MCP endpoint and sync token from the device. When an MCP
+  server is set up with a sync token, it first deletes the published cloud
+  snapshot and queued changes from the Worker's KV storage and revokes every
+  connected AI app's OAuth grant, using the token saved on the device;
 - export an encrypted copy of your circle before deleting it.
 
-To stop MCP sharing, delete the saved MCP credentials in Circle. To revoke AI
-connections that already hold OAuth tokens, send an authenticated
-`POST /revoke-grants` request to the Worker with your `CIRCLE_SYNC_TOKEN`, or
-remove the Worker deployment or delete its KV namespaces. Rotating
-`MCP_ACCESS_PASSWORD` stops new authorizations but does not revoke tokens
-already issued; rotating `CIRCLE_SYNC_TOKEN` stops the app publishing but
-existing OAuth grants remain until revoked or they expire. Encrypted backup
-files you saved outside the app remain wherever you stored them until you
-delete them. Cloudflare KV retains a published snapshot until it is overwritten
-or the Worker/KV namespace is deleted.
+To stop MCP sharing without deleting local data, clear the saved MCP
+credentials in Circle (the sync token field under **Settings → AI apps
+(MCP)**, then **Publish now** or **Check**). To revoke AI connections that
+already hold OAuth tokens or delete the published cloud copy directly, send an
+authenticated `POST /revoke-grants` or `POST /erase` request to the Worker with
+your `CIRCLE_SYNC_TOKEN`, or remove the Worker deployment or delete its KV
+namespaces. Rotating `MCP_ACCESS_PASSWORD` stops new authorizations but does
+not revoke tokens already issued; rotating `CIRCLE_SYNC_TOKEN` stops the app
+publishing but existing OAuth grants remain until revoked or they expire.
+Encrypted backup files you saved outside the app remain wherever you stored
+them until you delete them. If the MCP server cannot be reached, Delete all
+local data reports that nothing was deleted so you can retry. Cloudflare KV
+retains a published snapshot until it is overwritten or deleted as above.
 
 ## Your rights
 

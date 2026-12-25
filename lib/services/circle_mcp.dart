@@ -332,6 +332,23 @@ class CircleMcpPublisher {
     });
   }
 
+  /// Deletes the published cloud copy and the queued changes on the Worker and
+  /// revokes every AI app grant. Safe to repeat. Returns how many grants were
+  /// revoked.
+  Future<int> eraseRemote(CircleMcpSettings settings) =>
+      _retrying((_) => _eraseRemote(settings));
+
+  Future<int> _eraseRemote(CircleMcpSettings settings) async {
+    final response = await _client.post(
+      _endpoint(settings, '/erase'),
+      headers: _headers(settings),
+    );
+    final decoded = _decode(response);
+    return decoded is Map && decoded['revoked'] is int
+        ? decoded['revoked'] as int
+        : 0;
+  }
+
   Object? _decode(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CircleMcpException(

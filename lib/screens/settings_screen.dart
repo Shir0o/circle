@@ -234,24 +234,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<PeopleProvider>();
+    final publisher = widget.createPublisher();
     try {
-      final outcome = await deleteAllLocalData(provider);
+      final result = await deleteAllLocalData(provider, publisher: publisher);
       if (!mounted) return;
-      _url.text = defaultCircleMcpUrl;
-      _token.text = '';
-      setState(() {
-        _tokenUnreadable = false;
-        _lastBackup = null;
-        _lastPublished = null;
-      });
-      messenger.showSnackBar(
-        SnackBar(content: Text(deleteAllMessage(outcome))),
-      );
+      if (result.outcome != DeleteAllOutcome.cloudFailed) {
+        _url.text = defaultCircleMcpUrl;
+        _token.text = '';
+        setState(() {
+          _tokenUnreadable = false;
+          _lastBackup = null;
+          _lastPublished = null;
+        });
+      }
+      messenger.showSnackBar(SnackBar(content: Text(deleteAllMessage(result))));
     } on Exception {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not delete local data.')),
       );
     } finally {
+      publisher.close();
       if (mounted) setState(() => _busy = false);
     }
   }

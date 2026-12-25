@@ -12,6 +12,7 @@ import { handleConsent } from './consent.js';
 import { rateLimit } from './rate_limit.js';
 import { hasSyncToken } from './auth.js';
 import { handleRevokeGrants } from './revoke.js';
+import { handleErase } from './erase.js';
 import { RESOURCE_NAME, publicUrl } from './config.js';
 
 function defaultHandler(origin) {
@@ -23,6 +24,7 @@ function defaultHandler(origin) {
       if (pathname === '/sync') return handleSync(request, env);
       if (pathname === '/changes' || pathname === '/changes/ack') return handleChanges(request, env, pathname);
       if (pathname === '/revoke-grants') return handleRevokeGrants(request, env);
+      if (pathname === '/erase') return handleErase(request, env);
       if (pathname === '/') return landing(origin);
       return new Response('Not found', { status: 404 });
     },

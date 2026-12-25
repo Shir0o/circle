@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/person.dart';
 import '../providers/people_provider.dart';
 import '../services/circle_backup.dart';
+import '../services/circle_mcp.dart';
 import '../theme/design_tokens.dart';
 import 'local_data_actions.dart';
 import 'recovered_copies.dart';
@@ -14,10 +15,17 @@ import 'recovered_copies.dart';
 /// starting empty or from a backup; "Delete all local data" is the one action
 /// here that removes it, after confirmation.
 class StorageRecoveryScreen extends StatefulWidget {
-  const StorageRecoveryScreen({super.key, this.pickBackup});
+  const StorageRecoveryScreen({
+    super.key,
+    this.pickBackup,
+    this.createPublisher = CircleMcpPublisher.new,
+  });
 
   /// Picks a backup file's contents; defaults to the system file picker.
   final Future<String?> Function()? pickBackup;
+
+  /// Makes the connection for the cloud erase, when an MCP server is set up.
+  final CircleMcpPublisher Function() createPublisher;
 
   @override
   State<StorageRecoveryScreen> createState() => _StorageRecoveryScreenState();
@@ -153,18 +161,21 @@ class _StorageRecoveryScreenState extends State<StorageRecoveryScreen> {
     if (!await confirmDeleteAllLocalData(context) || !mounted) return;
     final provider = context.read<PeopleProvider>();
     final messenger = ScaffoldMessenger.of(context);
+    final publisher = widget.createPublisher();
     await _run(() async {
       try {
-        final outcome = await deleteAllLocalData(provider);
-        if (outcome != DeleteAllOutcome.done) {
+        final result = await deleteAllLocalData(provider, publisher: publisher);
+        if (result.outcome != DeleteAllOutcome.done) {
           messenger.showSnackBar(
-            SnackBar(content: Text(deleteAllMessage(outcome))),
+            SnackBar(content: Text(deleteAllMessage(result))),
           );
         }
       } on Object {
         messenger.showSnackBar(
           const SnackBar(content: Text('Could not delete all local data.')),
         );
+      } finally {
+        publisher.close();
       }
     });
   }

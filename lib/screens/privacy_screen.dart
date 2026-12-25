@@ -97,15 +97,20 @@ class PrivacyScreen extends StatelessWidget {
                 'another MCP client) that you connect and authorize. The sync '
                 'token is stored encrypted on this device. To stop syncing, '
                 'clear the Sync token field under Settings → AI apps (MCP), '
-                'then tap Publish now or Check to save it, or use Delete all '
-                'local data under Settings → Privacy & data. Clearing the '
-                'token does not revoke existing OAuth grants: revoke them by '
-                'calling the Worker’s POST /revoke-grants endpoint with your '
-                'CIRCLE_SYNC_TOKEN, or by deleting the Worker deployment or '
-                'its KV namespaces. Rotating Worker secrets does not revoke '
-                'existing OAuth grants (rotating MCP_ACCESS_PASSWORD only '
-                'stops new authorizations; rotating CIRCLE_SYNC_TOKEN stops '
-                'publishing).',
+                'then tap Publish now or Check to save it. Delete all local '
+                'data under Settings → Privacy & data also deletes your '
+                'published cloud copy and revokes connected AI apps: when an '
+                'MCP server is set up, it first calls the Worker with your '
+                'sync token to delete the published snapshot and queued '
+                'changes and revoke every OAuth grant, then clears this '
+                'device. If the MCP server cannot be reached, nothing is '
+                'deleted. You can also do this yourself by calling the '
+                'Worker’s POST /erase or POST /revoke-grants endpoint with '
+                'your CIRCLE_SYNC_TOKEN, or by deleting the Worker deployment '
+                'or its KV namespaces. Rotating Worker secrets does not '
+                'revoke existing OAuth grants (rotating MCP_ACCESS_PASSWORD '
+                'only stops new authorizations; rotating CIRCLE_SYNC_TOKEN '
+                'stops publishing).',
           ),
           const SizedBox(height: 14),
           _card(
@@ -116,8 +121,10 @@ class PrivacyScreen extends StatelessWidget {
                 'encrypted backup under Settings, delete one person from their '
                 'profile, or delete all local data under Settings → Privacy & '
                 'data. Deletion removes the local circle and saved MCP '
-                'credentials from this device; backups you created remain '
-                'where you saved them.\n\n'
+                'credentials from this device; when an MCP server is set up, '
+                'it also deletes the published cloud copy and revokes '
+                'connected AI apps. Backups you created remain where you '
+                'saved them.\n\n'
                 'These choices support access, portability, correction, and '
                 'deletion rights under California privacy laws (CalOPPA and '
                 'CCPA/CPRA) and similar consumer privacy regimes.',

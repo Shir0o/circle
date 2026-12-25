@@ -43,7 +43,7 @@ screen with the MCP access password. The server exposes read tools and, when `MC
 `OAUTH_KV` (10 POST password attempts and 60 GET requests per minute) and
 answers `429 Too Many Requests` with `Retry-After` when the budget is spent.
 
-## Revoke MCP access
+## Revoke MCP access and delete the cloud copy
 
 Rotating `MCP_ACCESS_PASSWORD` stops new authorizations but does not revoke
 OAuth grants and refresh tokens already issued (refresh tokens last 30 days).
@@ -54,8 +54,15 @@ curl -X POST https://circle-mcp.<your-subdomain>.workers.dev/revoke-grants \
   -H "Authorization: Bearer $CIRCLE_SYNC_TOKEN"
 ```
 
-It answers `{"ok":true,"revoked":N}`. Deleting the Worker or its KV namespaces
-also removes grants and the published snapshot.
+It answers `{"ok":true,"revoked":N}`.
+
+`POST /erase` with the same bearer deletes the KV `snapshot` and `requests`
+keys and revokes every grant in one call, answering `{"ok":true,"revoked":N}`.
+Circle's **Delete all local data** calls it first when an MCP server with a
+sync token is set up, so the cloud copy and AI app access are removed before
+the device's keys and token are cleared. If the Worker cannot be reached,
+nothing is deleted locally. Deleting the Worker or its KV namespaces also
+removes grants and the published snapshot.
 
 A static `MCP_AUTH_TOKEN` is also accepted as `Authorization: Bearer ...` for
 CLI/IDE smoke tests.
