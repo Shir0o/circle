@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/Shir0o/circle/compare/v1.13.5...v1.14.0) (2026-12-25)
+
+
+### Features
+
+* **privacy:** erase published MCP data and revoke grants on delete all ([#123](https://github.com/Shir0o/circle/issues/123)) ([ca7108a](https://github.com/Shir0o/circle/commit/ca7108a157c6b86c782817efb66d50d7aa4abb6c))
+
 ## [1.13.5](https://github.com/Shir0o/circle/compare/v1.13.4...v1.13.5) (2026-12-25)
 
 
