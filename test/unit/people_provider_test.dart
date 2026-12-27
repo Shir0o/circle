@@ -99,7 +99,16 @@ void main() {
       await provider.init();
 
       expect(provider.people, isEmpty);
-      expect(prefs.getString('circle_people_v1_backup'), corrupt);
+      final backup = prefs.getString('circle_people_v1_backup')!;
+      expect(backup, startsWith('enc:v2:'));
+      expect(backup, isNot(contains(corrupt)));
+      expect(
+        await CircleCrypto.decrypt(
+          backup,
+          await SecureCircleKeyStore.instance.keyFor(backup),
+        ),
+        corrupt,
+      );
       // Original key is never overwritten on read.
       expect(prefs.getString('circle_people_v1'), corrupt);
     });

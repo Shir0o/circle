@@ -173,16 +173,29 @@ class PeopleProvider extends ChangeNotifier {
         .toList();
   }
 
-  /// Keeps an unreadable plaintext payload under the backup key, or beside it
-  /// when that already holds something, so no earlier copy is overwritten.
+  /// Keeps an unreadable plaintext payload encrypted under the backup key, or
+  /// beside it when that already holds something, so no earlier copy is
+  /// overwritten and damaged data is never stored as plaintext.
   Future<void> _keepDamaged(SharedPreferences prefs, String raw) async {
+    final String encrypted;
+    try {
+      encrypted = await CircleCrypto.encrypt(
+        raw,
+        await _keyStore.keyForWriting(),
+      );
+    } on Object catch (error) {
+      // The original payload stays under [_storageKey]: reads never overwrite
+      // it. Do not persist the damaged data unencrypted.
+      debugPrint('Circle: damaged circle backup was not encrypted: $error');
+      rethrow;
+    }
     final existing = prefs.getString(_backupKey);
     if (existing == null || existing == raw) {
-      await prefs.setString(_backupKey, raw);
+      await prefs.setString(_backupKey, encrypted);
     } else {
       await prefs.setString(
         '${_backupKey}_${DateTime.now().microsecondsSinceEpoch}',
-        raw,
+        encrypted,
       );
     }
   }
