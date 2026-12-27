@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.1](https://github.com/Shir0o/circle/compare/v1.14.0...v1.14.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **privacy:** encrypt damaged legacy circle backups before saving ([#126](https://github.com/Shir0o/circle/issues/126)) ([af2ccfa](https://github.com/Shir0o/circle/commit/af2ccfa0f37ac6f222580e6ffc4a904640bde937))
+
 ## [1.14.0](https://github.com/Shir0o/circle/compare/v1.13.5...v1.14.0) (2026-12-25)
 
 
