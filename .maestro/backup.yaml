@@ -1,0 +1,40 @@
+# Save an encrypted backup, lose the data, and get it back from the file.
+appId: com.shir0o.circle
+---
+- launchApp:
+    clearState: true
+- tapOn: "Add"
+- tapOn: "Full name"
+- inputText: "Blair Backup"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Blair Backup"
+- back
+- tapOn: "Overview"
+- tapOn: "Backup and MCP settings"
+- tapOn: "Save"
+- tapOn: "Passphrase"
+- inputText: "sample passphrase"
+- hideKeyboard
+- tapOn: "Repeat passphrase"
+- inputText: "sample passphrase"
+- hideKeyboard
+- tapOn: "Continue"
+- tapOn: "(?i)save"
+- assertVisible: "Saved .*"
+- launchApp:
+    clearState: true
+- assertVisible: "Your circle is empty"
+- tapOn: "Overview"
+- tapOn: "Backup and MCP settings"
+- tapOn: "Choose file"
+- tapOn: "circle.*json"
+- tapOn: "Passphrase"
+- inputText: "sample passphrase"
+- hideKeyboard
+- tapOn: "Continue"
+- tapOn: "Restore"
+- assertVisible: "Restored 1 people."
+- stopApp
+- launchApp
+- assertVisible: ".*Blair Backup.*"
