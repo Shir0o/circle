@@ -1,0 +1,21 @@
+# Add someone, change them, and still have them after the app is closed.
+appId: com.shir0o.circle
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Your circle is empty"
+- tapOn: "Add"
+- tapOn: "Full name"
+- inputText: "Alex Sample"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Alex Sample"
+- tapOn: "Edit"
+- tapOn: "Alex Sample"
+- inputText: " Jr"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Alex Sample Jr"
+- stopApp
+- launchApp
+- assertVisible: ".*Alex Sample Jr.*"
