@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.14.2](https://github.com/Shir0o/circle/compare/v1.14.1...v1.14.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **privacy:** clear damaged plaintext, harden worker, pin Maestro ([#129](https://github.com/Shir0o/circle/issues/129)) ([eee3526](https://github.com/Shir0o/circle/commit/eee352632d36e31ccbcc5db4a22e4a0504cc9189))
+* **ui:** left-align stacked profile detail rows ([#131](https://github.com/Shir0o/circle/issues/131)) ([d7040d7](https://github.com/Shir0o/circle/commit/d7040d7add6692cd544c6c60dfd40114ea28e30b))
+
 ## [1.14.1](https://github.com/Shir0o/circle/compare/v1.14.0...v1.14.1) (2026-12-27)
 
 
