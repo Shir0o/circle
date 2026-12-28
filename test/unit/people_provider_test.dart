@@ -109,8 +109,29 @@ void main() {
         ),
         corrupt,
       );
-      // Original key is never overwritten on read.
-      expect(prefs.getString('circle_people_v1'), corrupt);
+      // The plaintext payload is removed once the encrypted backup is stored.
+      expect(prefs.getString('circle_people_v1'), isNull);
+    });
+
+    test('damaged backup is not duplicated on repeated launches', () async {
+      const corrupt = '{this is "not" valid json';
+      SharedPreferences.setMockInitialValues({'circle_people_v1': corrupt});
+      final prefs = await SharedPreferences.getInstance();
+      await PeopleProvider(prefs: prefs, clock: clock).init();
+      final backup = prefs.getString('circle_people_v1_backup');
+
+      // Simulate a launch where the plaintext could not be removed.
+      await prefs.setString('circle_people_v1', corrupt);
+      await PeopleProvider(prefs: prefs, clock: clock).init();
+
+      expect(prefs.getString('circle_people_v1'), isNull);
+      expect(prefs.getString('circle_people_v1_backup'), backup);
+      expect(
+        prefs.getKeys().where(
+          (k) => k.startsWith('circle_people_v1_backup_'),
+        ),
+        isEmpty,
+      );
     });
 
     test('valid stored data loads into people', () async {

@@ -20,7 +20,11 @@ export async function handleConsent(request, env) {
       headers: {
         allow: 'GET, POST',
         'x-frame-options': 'DENY',
-        'content-security-policy': "frame-ancestors 'none'",
+        'content-security-policy':
+          "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+        'strict-transport-security': 'max-age=31536000; includeSubDomains',
         'cache-control': 'no-store',
       },
     });
@@ -71,7 +75,16 @@ function form(authRequest, consent, error, status = 200) {
   const headers = new Headers(consent.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
   headers.set('x-frame-options', 'DENY');
-  headers.set('content-security-policy', "frame-ancestors 'none'");
+  headers.set(
+    'content-security-policy',
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  );
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('referrer-policy', 'no-referrer');
+  headers.set(
+    'strict-transport-security',
+    'max-age=31536000; includeSubDomains',
+  );
   headers.set('cache-control', 'no-store');
   return new Response(page(client, consent.handle, error), { status, headers });
 }

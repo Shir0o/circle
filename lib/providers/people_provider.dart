@@ -178,11 +178,10 @@ class PeopleProvider extends ChangeNotifier {
   /// overwritten and damaged data is never stored as plaintext.
   Future<void> _keepDamaged(SharedPreferences prefs, String raw) async {
     final String encrypted;
+    final List<int> key;
     try {
-      encrypted = await CircleCrypto.encrypt(
-        raw,
-        await _keyStore.keyForWriting(),
-      );
+      key = await _keyStore.keyForWriting();
+      encrypted = await CircleCrypto.encrypt(raw, key);
     } on Object catch (error) {
       // The original payload stays under [_storageKey]: reads never overwrite
       // it. Do not persist the damaged data unencrypted.
@@ -190,14 +189,24 @@ class PeopleProvider extends ChangeNotifier {
       rethrow;
     }
     final existing = prefs.getString(_backupKey);
-    if (existing == null || existing == raw) {
-      await prefs.setString(_backupKey, encrypted);
-    } else {
-      await prefs.setString(
-        '${_backupKey}_${DateTime.now().microsecondsSinceEpoch}',
-        encrypted,
-      );
+    var alreadyKept = false;
+    if (existing != null) {
+      try {
+        alreadyKept = await CircleCrypto.decrypt(existing, key) == raw;
+      } on Object {
+        alreadyKept = false;
+      }
     }
+    if (!alreadyKept) {
+      final backupKey = existing == null
+          ? _backupKey
+          : '${_backupKey}_${DateTime.now().microsecondsSinceEpoch}';
+      if (!await prefs.setString(backupKey, encrypted) ||
+          prefs.getString(backupKey) != encrypted) {
+        throw StateError('the damaged circle backup was not written');
+      }
+    }
+    await prefs.remove(_storageKey);
   }
 
   /// One-time migration of a legacy plaintext circle: write an encrypted
