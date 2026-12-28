@@ -428,6 +428,19 @@ void main() {
         );
         expect(find.byKey(const Key('circle-tab-bar')), findsNothing);
 
+        if (variant.name == 'small_large_font') {
+          for (final label in ['Occupation', 'Birthday', 'Location']) {
+            final valueRect = tester.getRect(
+              find.byKey(Key('detail-value-$label')),
+            );
+            expect(
+              valueRect.left,
+              closeTo(39.0, 0.5),
+              reason: '[$variant.name] $label value should be flush left',
+            );
+          }
+        }
+
         final backRect = tester.getRect(find.byKey(const Key('profile-back')));
         final editRect = tester.getRect(find.byKey(const Key('profile-edit')));
         expect(backRect.left, closeTo(22.0, 0.5));
