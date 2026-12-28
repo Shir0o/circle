@@ -338,6 +338,7 @@ class ProfileScreen extends StatelessWidget {
             border: Border.all(color: tokens.border, width: 1),
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < rows.length; i++) ...[
                 if (i > 0) Container(height: 1, color: tokens.divider),
