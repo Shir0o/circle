@@ -1,6 +1,6 @@
 # Circle Privacy Policy & Notice at Collection
 
-**Effective date:** December 17, 2026
+**Effective date:** December 25, 2026
 
 Circle is a local-first personal directory app for keeping track of the people
 in your circle and their birthdays. This policy explains what Circle stores,

@@ -126,7 +126,15 @@ function landing(origin) {
   <p>Connect it from Claude or Antigravity with <code>${origin}/mcp</code>.
      You will be asked for the access password.</p>
 </main></body></html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  return new Response(html, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
+      'cache-control': 'no-store',
+    },
+  });
 }
 
 
@@ -224,6 +232,10 @@ function json(value, status = 200) {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
+      'cache-control': 'no-store',
     },
   });
 }
