@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.3](https://github.com/Shir0o/circle/compare/v1.14.2...v1.14.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **privacy:** import constantTimeMatches in MCP worker auth ([#134](https://github.com/Shir0o/circle/issues/134)) ([2df6436](https://github.com/Shir0o/circle/commit/2df64364f6123ccffa782b01258f49242ffb1dbb))
+
 ## [1.14.2](https://github.com/Shir0o/circle/compare/v1.14.1...v1.14.2) (2026-12-28)
 
 
