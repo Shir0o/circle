@@ -236,7 +236,9 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 backgroundColor: tokens.accentDeep,
-                foregroundColor: Colors.white,
+                foregroundColor: Theme.of(context).brightness == Brightness.dark
+                    ? tokens.bg
+                    : Colors.white,
                 shape: const StadiumBorder(),
                 textStyle: GoogleFonts.nunito(
                   fontSize: 16,

@@ -112,6 +112,11 @@ class AppTheme {
           vertical: 12,
         ),
         hintStyle: TextStyle(color: t.faint),
+        helperStyle: GoogleFonts.nunito(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: t.text2,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: t.inputBorder),
