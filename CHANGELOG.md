@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.15.0](https://github.com/Shir0o/circle/compare/v1.14.3...v1.15.0) (2026-12-31)
+
+
+### Features
+
+* **privacy:** sync MCP snapshot on edit/delete and add cloud erase ([#137](https://github.com/Shir0o/circle/issues/137)) ([1c1a501](https://github.com/Shir0o/circle/commit/1c1a5018f8605273cf2c55731dbd730a3a5cb10f))
+
+
+### Bug Fixes
+
+* **ui:** fix Settings helper text and Quick Add CTA contrast ([#136](https://github.com/Shir0o/circle/issues/136)) ([364cbe1](https://github.com/Shir0o/circle/commit/364cbe19241fb0f21293e1707f0c874f6fc9bca1))
+
 ## [1.14.3](https://github.com/Shir0o/circle/compare/v1.14.2...v1.14.3) (2026-12-31)
 
 
