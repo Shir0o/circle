@@ -330,4 +330,116 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('delete published cloud copy erases the cloud copy and keeps '
+      'local data', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'circle_mcp_url': 'https://circle-mcp.example',
+      'circle_mcp_sync_token': 'mcp-secret',
+      'circle_mcp_last_published': '2026-12-11T00:00:00.000Z',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    late PeopleProvider provider;
+    useEmptySecureStore();
+    await tester.runAsync(() async {
+      provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+      await provider.savePerson(
+        Person(id: 1, name: 'Maya Chen', stage: LifeStage.college),
+      );
+    });
+    final publisher = _FakePublisher();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PeopleProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          home: SettingsScreen(createPublisher: () => publisher),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(GoogleFonts.pendingFonts);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete published cloud copy?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(publisher.eraseCalls, 1);
+    expect(publisher.erasedSettings?.token, 'mcp-secret');
+    expect(publisher.closed, isTrue);
+    expect(provider.people, hasLength(1));
+    expect(prefs.getString('circle_people_v1'), isNotNull);
+    expect(prefs.getString('circle_mcp_url'), 'https://circle-mcp.example');
+    expect(prefs.getString('circle_mcp_sync_token'), isNotNull);
+    expect(prefs.getString('circle_mcp_last_published'), isNull);
+    expect(
+      find.text('Deleted your published cloud copy and revoked AI app access.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('delete published cloud copy keeps local data when the erase '
+      'fails', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'circle_mcp_url': 'https://circle-mcp.example',
+      'circle_mcp_sync_token': 'mcp-secret',
+      'circle_mcp_last_published': '2026-12-11T00:00:00.000Z',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    late PeopleProvider provider;
+    useEmptySecureStore();
+    await tester.runAsync(() async {
+      provider = PeopleProvider(prefs: prefs, clock: clock);
+      await provider.init();
+      await provider.savePerson(
+        Person(id: 1, name: 'Maya Chen', stage: LifeStage.college),
+      );
+    });
+    final publisher = _FakePublisher(
+      error: const CircleMcpException(
+        'Could not reach the MCP server. Check your internet connection and '
+        'try again.',
+      ),
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PeopleProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          home: SettingsScreen(createPublisher: () => publisher),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(GoogleFonts.pendingFonts);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(publisher.eraseCalls, 1);
+    expect(publisher.closed, isTrue);
+    expect(provider.people, hasLength(1));
+    expect(prefs.getString('circle_people_v1'), isNotNull);
+    expect(prefs.getString('circle_mcp_last_published'), isNotNull);
+    expect(
+      find.textContaining('Could not delete your published cloud copy.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Could not reach the MCP server'),
+      findsOneWidget,
+    );
+  });
 }

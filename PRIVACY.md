@@ -1,6 +1,6 @@
 # Circle Privacy Policy & Notice at Collection
 
-**Effective date:** December 25, 2026
+**Effective date:** December 31, 2026
 
 Circle is a local-first personal directory app for keeping track of the people
 in your circle and their birthdays. This policy explains what Circle stores,
@@ -87,7 +87,10 @@ No data is sold or shared for cross-context behavioral advertising.
 
 Local data stays on your device until you delete it. You can:
 
-- edit or delete any person from their profile;
+- edit or delete any person from their profile — when MCP sync is set up and
+  you have published a snapshot, Circle also updates your published cloud
+  snapshot after the change; if that update fails, the app tells you and you
+  can retry with **Publish now**;
 - delete all local data under **Settings → Privacy & data → Delete all local
   data** (also on the recovery screen), which removes everyone in your
   circle, any locked or set-aside copies of it, the keys that encrypt them,
@@ -97,13 +100,17 @@ Local data stays on your device until you delete it. You can:
   connected AI app's OAuth grant, using the token saved on the device;
 - export an encrypted copy of your circle before deleting it.
 
-To stop MCP sharing without deleting local data, clear the saved MCP
-credentials in Circle (the sync token field under **Settings → AI apps
-(MCP)**, then **Publish now** or **Check**). To revoke AI connections that
-already hold OAuth tokens or delete the published cloud copy directly, send an
-authenticated `POST /revoke-grants` or `POST /erase` request to the Worker with
-your `CIRCLE_SYNC_TOKEN`, or remove the Worker deployment or delete its KV
-namespaces. Rotating `MCP_ACCESS_PASSWORD` stops new authorizations but does
+To stop publishing snapshots from this device without deleting local data,
+clear the saved MCP credentials in Circle (the sync token field under
+**Settings → AI apps (MCP)**, then **Publish now** or **Check**). Clearing the
+token stops further publishes from this device, but it does not delete a
+snapshot already stored in Cloudflare KV or revoke AI app grants already
+issued. To delete the published cloud copy and revoke connected AI apps
+without deleting this device's data, tap **Delete published cloud copy** under
+**Settings → AI apps (MCP)**. You can also do either directly by sending an
+authenticated `POST /erase` or `POST /revoke-grants` request to the Worker with
+your `CIRCLE_SYNC_TOKEN`, or by removing the Worker deployment or deleting its
+KV namespaces. Rotating `MCP_ACCESS_PASSWORD` stops new authorizations but does
 not revoke tokens already issued; rotating `CIRCLE_SYNC_TOKEN` stops the app
 publishing but existing OAuth grants remain until revoked or they expire.
 Encrypted backup files you saved outside the app remain wherever you stored

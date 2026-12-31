@@ -10,6 +10,32 @@ import 'package:circle/models/person.dart';
 import 'package:circle/services/circle_crypto.dart';
 import 'package:circle/services/circle_mcp.dart';
 
+class _FakePublisher extends CircleMcpPublisher {
+  _FakePublisher({this.error});
+
+  final Object? error;
+  final published = <List<Person>>[];
+  CircleMcpSettings? lastSettings;
+  bool closed = false;
+
+  @override
+  Future<CircleMcpPublishResult> publish({
+    required CircleMcpSettings settings,
+    required List<Person> people,
+  }) async {
+    lastSettings = settings;
+    published.add(List<Person>.from(people));
+    if (error != null) throw error!;
+    return CircleMcpPublishResult(
+      people: people.length,
+      publishedAt: DateTime.utc(2026, 12, 11, 12),
+    );
+  }
+
+  @override
+  void close() => closed = true;
+}
+
 class _FixedKeyStore implements CircleKeyStore {
   const _FixedKeyStore();
 
@@ -372,6 +398,89 @@ void main() {
     );
   });
 
+  group('republishPublishedSnapshot', () {
+    test(
+      'republishes when MCP is configured and a snapshot was published',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'circle_mcp_url': testUrl,
+          'circle_mcp_sync_token': 'sync-secret',
+          'circle_mcp_last_published': '2026-12-10T00:00:00.000Z',
+        });
+        final publisher = _FakePublisher();
+
+        final result = await republishPublishedSnapshot([
+          maya,
+        ], createPublisher: () => publisher);
+
+        expect(result?.people, 1);
+        expect(publisher.published, hasLength(1));
+        expect(publisher.published.single.single.name, 'Maya Chen');
+        expect(publisher.lastSettings?.token, 'sync-secret');
+        expect(publisher.closed, isTrue);
+        expect(
+          await CircleMcpStore.lastPublished(),
+          DateTime.utc(2026, 12, 11, 12),
+        );
+      },
+    );
+
+    test('does nothing when MCP is configured but never published', () async {
+      SharedPreferences.setMockInitialValues({
+        'circle_mcp_url': testUrl,
+        'circle_mcp_sync_token': 'sync-secret',
+      });
+      var created = 0;
+
+      final result = await republishPublishedSnapshot(
+        [maya],
+        createPublisher: () {
+          created++;
+          return _FakePublisher();
+        },
+      );
+
+      expect(result, isNull);
+      expect(created, 0);
+      expect(await CircleMcpStore.lastPublished(), isNull);
+    });
+
+    test('does nothing when MCP is not configured', () async {
+      SharedPreferences.setMockInitialValues({});
+      var created = 0;
+
+      final result = await republishPublishedSnapshot(
+        [maya],
+        createPublisher: () {
+          created++;
+          return _FakePublisher();
+        },
+      );
+
+      expect(result, isNull);
+      expect(created, 0);
+      expect(await CircleMcpStore.lastPublished(), isNull);
+    });
+
+    test('a failed publish still closes the connection and throws', () async {
+      SharedPreferences.setMockInitialValues({
+        'circle_mcp_url': testUrl,
+        'circle_mcp_sync_token': 'sync-secret',
+        'circle_mcp_last_published': '2026-12-10T00:00:00.000Z',
+      });
+      final publisher = _FakePublisher(
+        error: const CircleMcpException('Could not reach the MCP server.'),
+      );
+
+      await expectLater(
+        republishPublishedSnapshot([maya], createPublisher: () => publisher),
+        throwsA(isA<CircleMcpException>()),
+      );
+      expect(publisher.closed, isTrue);
+      expect(await CircleMcpStore.lastPublished(), DateTime.utc(2026, 12, 10));
+    });
+  });
+
   group('CircleMcpStore at-rest encryption', () {
     const keyStore = _FixedKeyStore();
 
@@ -419,6 +528,23 @@ void main() {
       expect(settings.token, '');
       expect(settings.isConfigured, isFalse);
       expect(settings.tokenUnreadable, isTrue);
+    });
+
+    test('clearLastPublished removes only the publish marker', () async {
+      SharedPreferences.setMockInitialValues({});
+      await CircleMcpStore.write(
+        url: 'https://circle-mcp.example',
+        token: 'secret',
+        keyStore: keyStore,
+      );
+      await CircleMcpStore.markPublished(DateTime.utc(2026, 12, 11));
+
+      await CircleMcpStore.clearLastPublished();
+
+      final settings = await CircleMcpStore.read(keyStore: keyStore);
+      expect(settings.url, 'https://circle-mcp.example');
+      expect(settings.token, 'secret');
+      expect(await CircleMcpStore.lastPublished(), isNull);
     });
 
     test('clear removes the URL, token, and publish marker', () async {
