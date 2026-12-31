@@ -8,6 +8,7 @@ import 'package:circle/main.dart';
 import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
+import 'package:circle/theme/app_theme.dart';
 import 'package:circle/theme/design_tokens.dart';
 
 import '../test_helpers.dart';
@@ -201,5 +202,16 @@ void main() {
       ),
     );
     expect(label.style!.color, darkText);
+  });
+
+  test('input helper text uses muted contrast in both themes', () {
+    expect(
+      AppTheme.lightTheme.inputDecorationTheme.helperStyle!.color,
+      DesignTokens.light.text2,
+    );
+    expect(
+      AppTheme.darkTheme.inputDecorationTheme.helperStyle!.color,
+      DesignTokens.dark.text2,
+    );
   });
 }

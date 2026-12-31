@@ -9,6 +9,7 @@ import 'package:circle/models/clock.dart';
 import 'package:circle/models/life_stage.dart';
 import 'package:circle/models/person.dart';
 import 'package:circle/screens/form_screen.dart';
+import 'package:circle/theme/design_tokens.dart';
 
 import '../test_helpers.dart';
 
@@ -160,5 +161,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(FormScreen), findsOneWidget);
+  });
+
+  testWidgets('save button uses dark foreground on accent in dark mode', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    await pumpCircle(tester, const []);
+    await openQuickAdd(tester);
+    await tester.enterText(
+      find.byKey(const Key('quick-add-field')),
+      'Alex from Austin',
+    );
+    await tester.pumpAndSettle();
+
+    final save = tester.widget<FilledButton>(
+      find.byKey(const Key('quick-add-save')),
+    );
+    expect(
+      save.style!.foregroundColor!.resolve(<WidgetState>{}),
+      DesignTokens.dark.bg,
+    );
   });
 }

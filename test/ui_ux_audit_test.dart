@@ -11,6 +11,8 @@ import 'package:circle/models/person.dart';
 import 'package:circle/screens/form_screen.dart';
 import 'package:circle/screens/main_screen.dart';
 import 'package:circle/screens/profile_screen.dart';
+import 'package:circle/screens/quick_add_sheet.dart';
+import 'package:circle/screens/settings_screen.dart';
 
 import 'test_helpers.dart';
 
@@ -371,6 +373,41 @@ void main() {
           'circle_step3_overview.png',
           variant: variant,
         );
+
+        // Settings is a pushed route from the Overview header.
+        await tester.tap(find.byKey(const Key('circle-settings')));
+        await tester.pumpAndSettle();
+
+        _expectNoOverflow(tester, '${variant.name}_step7_settings');
+        expect(find.byType(SettingsScreen), findsOneWidget);
+        await _expectAccessibilityGuidelines(tester);
+        await _maybeStepGolden(
+          tester,
+          'circle_step7_settings.png',
+          variant: variant,
+        );
+        Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
+        await tester.pumpAndSettle();
+
+        // Long-pressing Add opens the quick add bottom sheet.
+        await tester.longPress(find.byKey(const Key('tab-add')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(QuickAddSheet), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('quick-add-field')),
+          'Alex from Austin',
+        );
+        await tester.pumpAndSettle();
+        _expectNoOverflow(tester, '${variant.name}_step8_quick_add');
+        await _expectAccessibilityGuidelines(tester);
+        await _maybeStepGolden(
+          tester,
+          'circle_step8_quick_add.png',
+          variant: variant,
+        );
+        Navigator.of(tester.element(find.byType(QuickAddSheet))).pop();
+        await tester.pumpAndSettle();
 
         // Add is a pushed route rather than a tab, so it takes over the shell.
         await tester.tap(find.byKey(const Key('tab-add')));
