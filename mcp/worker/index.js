@@ -10,7 +10,7 @@ import OAuthProvider from '@cloudflare/workers-oauth-provider';
 import { handleMcp } from './mcp.js';
 import { handleConsent } from './consent.js';
 import { rateLimit } from './rate_limit.js';
-import { hasSyncToken } from './auth.js';
+import { constantTimeMatches, hasSyncToken } from './auth.js';
 import { handleRevokeGrants } from './revoke.js';
 import { handleErase } from './erase.js';
 import { RESOURCE_NAME, publicUrl } from './config.js';
