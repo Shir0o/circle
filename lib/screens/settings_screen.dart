@@ -403,6 +403,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _erasePublishedCopy() async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete published cloud copy?'),
+        content: const Text(
+          'This deletes the published snapshot and queued AI changes from the '
+          'MCP server and revokes connected AI apps. Everyone in your circle '
+          'and your saved settings stay on this device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final publisher = widget.createPublisher();
+    try {
+      final settings = await CircleMcpStore.read();
+      await publisher.eraseRemote(settings);
+      await CircleMcpStore.clearLastPublished();
+      if (mounted) setState(() => _lastPublished = null);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Deleted your published cloud copy and revoked AI app access.',
+          ),
+        ),
+      );
+    } on Object catch (error) {
+      final reason = switch (error) {
+        FormatException() => 'The saved sync token cannot be sent.',
+        CircleMcpException(:final message) => message,
+        _ => 'Try again.',
+      };
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Could not delete your published cloud copy. $reason'),
+        ),
+      );
+    } finally {
+      publisher.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
@@ -555,6 +611,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : 'Last published ${_shortDate(_lastPublished!)}',
                 action: 'Publish',
                 onTap: _busy ? null : _publish,
+              ),
+              _actionRow(
+                tokens,
+                title: 'Delete published cloud copy',
+                subtitle:
+                    'Remove the cloud snapshot and revoke AI apps; this device is not changed',
+                action: 'Erase',
+                onTap: _busy ? null : _erasePublishedCopy,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),

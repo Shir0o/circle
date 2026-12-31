@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,7 @@ import '../models/month_names.dart';
 import '../models/person.dart';
 import '../models/title_case.dart';
 import '../providers/people_provider.dart';
+import '../services/circle_mcp.dart';
 import '../theme/design_tokens.dart';
 import 'privacy_screen.dart';
 import 'profile_screen.dart';
@@ -13,7 +16,15 @@ import 'profile_screen.dart';
 class FormScreen extends StatefulWidget {
   final Person? person;
 
-  const FormScreen({super.key, this.person});
+  /// Makes the connection for one MCP republish. Each republish closes its
+  /// own, so leaving this screen does not cut off one that is still running.
+  final CircleMcpPublisher Function() createPublisher;
+
+  const FormScreen({
+    super.key,
+    this.person,
+    this.createPublisher = CircleMcpPublisher.new,
+  });
 
   @override
   State<FormScreen> createState() => _FormScreenState();
@@ -216,6 +227,7 @@ class _FormScreenState extends State<FormScreen> {
       return;
     }
     if (!mounted) return;
+    _syncPublishedCopy(ScaffoldMessenger.of(context), provider);
     if (widget.person == null) {
       Navigator.pushReplacement(
         context,
@@ -226,6 +238,35 @@ class _FormScreenState extends State<FormScreen> {
     }
   }
 
+  /// Updates the published MCP snapshot after a local change, when MCP sync
+  /// is set up. A failure leaves the local change in place and says how to
+  /// retry.
+  void _syncPublishedCopy(
+    ScaffoldMessengerState messenger,
+    PeopleProvider provider,
+  ) {
+    final people = List<Person>.from(provider.people);
+    final createPublisher = widget.createPublisher;
+    unawaited(() async {
+      try {
+        await republishPublishedSnapshot(
+          people,
+          createPublisher: createPublisher,
+        );
+      } on Object {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Your circle changed on this device, but Circle could not update '
+              'your published MCP copy. Tap Publish now under Settings → AI '
+              'apps (MCP) to try again.',
+            ),
+          ),
+        );
+      }
+    }());
+  }
+
   void _delete() {
     if (widget.person == null) return;
     showDialog(
@@ -233,7 +274,10 @@ class _FormScreenState extends State<FormScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Person'),
         content: Text(
-          'Are you sure you want to delete ${widget.person!.name}?',
+          'Are you sure you want to delete ${widget.person!.name}? This '
+          'removes them from this device. If MCP publishing is set up and you '
+          'have published a snapshot, Circle also updates your published '
+          'cloud copy.',
         ),
         actions: [
           TextButton(
@@ -261,6 +305,7 @@ class _FormScreenState extends State<FormScreen> {
                 return;
               }
               if (!mounted) return;
+              _syncPublishedCopy(messenger, provider);
               // Pop any profile/form routes above the shell so the deleted
               // person's profile is not left on the navigation stack.
               Navigator.popUntil(context, (route) => route.isFirst);

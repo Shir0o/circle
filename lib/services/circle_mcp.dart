@@ -119,6 +119,12 @@ class CircleMcpStore {
     );
   }
 
+  /// Forget the local last-published timestamp, for example after the
+  /// published cloud copy was deleted.
+  static Future<void> clearLastPublished() async {
+    await (await SharedPreferences.getInstance()).remove(_lastPublishedKey);
+  }
+
   /// Ids of the queued changes last applied on this device. The Worker may
   /// still list them when it never got the acknowledgement.
   static Future<Set<String>> appliedChangeIds() async {
@@ -379,4 +385,25 @@ class CircleMcpPublisher {
   }
 
   void close() => _client.close();
+}
+
+/// Republishes [people] to the saved MCP server when sync is set up and a
+/// snapshot was already published from this device. Returns null when nothing
+/// is configured or nothing was published. The connection is closed on return,
+/// including when the publish fails.
+Future<CircleMcpPublishResult?> republishPublishedSnapshot(
+  List<Person> people, {
+  CircleMcpPublisher Function()? createPublisher,
+}) async {
+  final settings = await CircleMcpStore.read();
+  if (!settings.isConfigured) return null;
+  if (await CircleMcpStore.lastPublished() == null) return null;
+  final publisher = (createPublisher ?? CircleMcpPublisher.new)();
+  try {
+    final result = await publisher.publish(settings: settings, people: people);
+    await CircleMcpStore.markPublished(result.publishedAt);
+    return result;
+  } finally {
+    publisher.close();
+  }
 }
