@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1](https://github.com/Shir0o/circle/compare/v1.15.0...v1.15.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **mcp:** bump ws override to ^8.23.4 (alert [#2](https://github.com/Shir0o/circle/issues/2)) ([#139](https://github.com/Shir0o/circle/issues/139)) ([203f4f8](https://github.com/Shir0o/circle/commit/203f4f8ee18e5e0f64af161f9f4c984218294c62))
+
 ## [1.15.0](https://github.com/Shir0o/circle/compare/v1.14.3...v1.15.0) (2026-12-31)
 
 
